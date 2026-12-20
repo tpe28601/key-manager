@@ -202,9 +202,13 @@ class KeyManagerApi(BaseKeyManagerApi):
 
             directory = profiles.backups_dir()
             directory.mkdir(parents=True, exist_ok=True)
-            if os.name == "nt" and self._window_getter() is not None:
+            opened = False
+            # 1.4.0: the web server runs on this same machine (127.0.0.1 only),
+            # so the Hub/browser version can open Explorer too.
+            if os.name == "nt":
                 os.startfile(str(directory))  # type: ignore[attr-defined]
-            return _ok(path=str(directory))
+                opened = True
+            return _ok(path=str(directory), opened=opened)
         except Exception as exc:
             return _error(exc)
 
@@ -278,6 +282,73 @@ class KeyManagerApi(BaseKeyManagerApi):
             return _ok(path=str(selected))
         except Exception as exc:
             return _error(exc, cancelled=True)
+
+    # ---- 1.4.0: deleted SSH keys, overview, helpers ----
+
+    def list_deleted_ssh_keys(self) -> dict[str, Any]:
+        try:
+            from key_manager.ssh.trash import list_trash
+
+            return _ok(items=list_trash(get_ssh_dir()), ssh_dir=str(get_ssh_dir()))
+        except Exception as exc:
+            return _error(exc, items=[])
+
+    def restore_deleted_ssh_key(self, slot_id: str) -> dict[str, Any]:
+        try:
+            from key_manager.ssh.trash import restore_from_trash
+
+            result = restore_from_trash(get_ssh_dir(), str(slot_id))
+            return _ok(message="已還原 " + "、".join(result["files"]), **result)
+        except Exception as exc:
+            return _error(exc)
+
+    def purge_deleted_ssh_key(self, slot_id: str) -> dict[str, Any]:
+        try:
+            from key_manager.ssh.trash import purge_from_trash
+
+            purge_from_trash(get_ssh_dir(), str(slot_id))
+            return _ok(message="已永久刪除")
+        except Exception as exc:
+            return _error(exc)
+
+    def suggest_ssh_filename(self, algorithm: str = "ed25519") -> dict[str, Any]:
+        base = "id_ed25519" if str(algorithm) == "ed25519" else "id_rsa"
+        directory = get_ssh_dir()
+        candidate, counter = base, 2
+        while (directory / candidate).exists() or (directory / f"{candidate}.pub").exists():
+            candidate = f"{base}_{counter}"
+            counter += 1
+        return _ok(filename=candidate, ssh_dir=str(directory))
+
+    def ssh_filename_taken(self, filename: str) -> dict[str, Any]:
+        directory = get_ssh_dir()
+        name = str(filename).strip()
+        return _ok(taken=bool(name) and ((directory / name).exists() or (directory / f"{name}.pub").exists()))
+
+    def environment(self) -> dict[str, Any]:
+        """Programs and locations Key Manager actually uses (overview page)."""
+        from key_manager.command import run_command
+        from key_manager.git.git_for_windows import find_git_for_windows, git_root
+
+        try:
+            root = git_root()
+            git = find_git_for_windows()
+            version = ""
+            if git is not None:
+                result = run_command([str(git), "--version"], timeout=10)
+                if result.returncode == 0:
+                    version = result.stdout.strip().replace("git version ", "")
+            try:
+                import cryptography  # noqa: F401
+                has_crypto = True
+            except ImportError:
+                has_crypto = False
+            return _ok(git_root=str(root) if root else "", git_version=version, git_found=git is not None,
+                       ssh_dir=str(get_ssh_dir()), global_config=str(profiles.global_config_path()),
+                       backups_dir=str(profiles.backups_dir()), has_cryptography=has_crypto,
+                       web_mode=self._window_getter() is None)
+        except Exception as exc:
+            return _error(exc)
 
     def _ssh_dir_or_home(self):
         try:

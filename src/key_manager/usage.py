@@ -6,6 +6,7 @@ usage map keyed by SSH key name and GPG fingerprint.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -73,7 +74,8 @@ def collect_key_usage() -> dict[str, Any]:
     def ssh_hit(raw_path: str) -> str | None:
         if not raw_path:
             return None
-        return by_path.get(profiles.folder_key(raw_path))
+        # sshCommand 常寫成 ~/.ssh/xxx（Git 會交給 sh 展開），比對前先展開
+        return by_path.get(profiles.folder_key(os.path.expanduser(raw_path)))
 
     def add_ssh(name: str, entry: dict[str, Any]) -> None:
         bucket = ssh_usage.setdefault(name, [])

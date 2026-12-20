@@ -1,80 +1,100 @@
+"""Frontend contract for the 1.4.0 ui-kit 4.0.1 interface (one app.js + app.css)."""
+
 from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "src" / "key_manager" / "web" / "static"
+HTML = (WEB / "index.html").read_text(encoding="utf-8")
+JS = (WEB / "app.js").read_text(encoding="utf-8")
+CSS = (WEB / "app.css").read_text(encoding="utf-8")
 
 
-def test_frontend_has_five_primary_pages_and_no_emoji_icons():
-    html = (WEB / "index.html").read_text(encoding="utf-8")
-    assert 'data-page="dashboard"' in html
-    assert 'data-page="ssh"' in html
-    assert 'data-page="gpg"' in html
-    assert 'data-page="git"' in html
-    assert 'data-page="profiles"' in html
-    assert "總覽" in html and "SSH 金鑰" in html and "GPG 金鑰" in html and "Git 設定" in html
-    emoji_ranges = re.compile(r"[\U0001F300-\U0001FAFF]")
-    assert not emoji_ranges.search(html)
+def _dialog(dialog_id: str) -> str:
+    start = HTML.index(f'id="{dialog_id}"')
+    return HTML[start:HTML.index("</dialog>", start)]
 
 
-def test_icons_use_shared_ui_kit_lucide_svg():
-    icons = (WEB / "icons.js").read_text(encoding="utf-8")
-    kit = (WEB / "tb-icons.js").read_text(encoding="utf-8")
-    html = (WEB / "index.html").read_text(encoding="utf-8")
-    # 舊的 data-icon 名稱保留，實際由 ui-kit 的 Lucide（tb-icons.js）畫出
-    for name in ("tabler:layout-dashboard", "tabler:key", "tabler:shield-lock", "tabler:brand-git"):
-        assert name in icons
-    assert "TbIcons" in icons
-    assert 'viewBox="0 0 24 24"' in kit
-    assert html.index('src="tb-icons.js"') < html.index('src="icons.js"')
+def test_five_tabs_and_no_emoji():
+    for tab, page in (("v-home", "dashboard"), ("v-ssh", "ssh"), ("v-gpg", "gpg"), ("v-git", "git"), ("v-bak", "backups")):
+        assert f'data-tab="{tab}" data-page="{page}"' in HTML
+        assert f'id="{tab}"' in HTML
+    assert 'data-page="profiles"' not in HTML  # merged into Git 設定 (Q2)
+    assert not re.search(r"[\U0001F300-\U0001FAFF]", HTML + JS)
 
 
-def test_css_has_real_dark_theme_clear_selection_and_large_scrollbars():
-    css = (WEB / "app.css").read_text(encoding="utf-8")
-    kit = (WEB / "ui-kit.css").read_text(encoding="utf-8")
-    assert '[data-theme="dark"]' in kit  # 深色 token 由 ui-kit 提供，app.css 只用別名
-    assert "var(--tb-" in css
-    assert "scrollbar-width" in css
-    assert "::-webkit-scrollbar" in css
-    assert "14px" in css
-    assert ".key-row.selected" in css
-    assert "--selection" in css
+def test_only_ui_kit_4_assets_are_loaded():
+    for old in ("beta3", "beta4", "beta5", '"icons.js"', "web-embedded"):
+        assert old not in HTML
+    scripts = re.findall(r'<script src="([^"]+)"', HTML)
+    assert scripts == ["tb-theme.js", "tb-icons.js", "tb-kit.js", "tb-dirpicker.js", "app.js", "tb-standalone-update.js"]
+    assert 'href="ui-kit.css"' in HTML and 'href="app.css"' in HTML
+    for name in ("app.js", "app.css", "tb-kit.js", "web-adapter.js"):
+        assert (WEB / name).is_file()
+    for name in ("beta3.js", "beta3.css", "beta4.css", "beta5.css", "icons.js", "web-embedded.css"):
+        assert not (WEB / name).exists()
 
 
-def test_frontend_has_mock_preview_fallback_for_browser_qa():
-    js = (WEB / "app.js").read_text(encoding="utf-8")
-    assert "loadMockData" in js
-    assert "pywebviewready" in js
-    assert "window.pywebview.api" in js
+def test_server_serves_new_assets_and_injects_adapter_first():
+    server = (ROOT / "src" / "key_manager" / "web" / "server.py").read_text(encoding="utf-8")
+    assert '"/tb-kit.js"' in server
+    assert '"/beta3.js"' not in server and '"/icons.js"' not in server
+    assert "INDEX_MARKER = '<script src=\"tb-icons.js\">'" in server
+    assert '<script src="tb-icons.js">' in HTML
 
 
-def test_create_dialog_cancel_buttons_are_non_submitting_and_gpg_has_algorithm_selector():
-    html = (WEB / "index.html").read_text(encoding="utf-8")
-    assert 'id="ssh-cancel" type="button"' in html
-    assert 'id="gpg-cancel" type="button"' in html
-    assert 'name="algorithm"' in html
-    assert '<option value="rsa4096" selected>RSA 4096</option>' in html
+def test_dialogs_use_4_0_structure_without_forms():
+    for dialog_id in ("ssh-dialog", "gpg-dialog", "agent-dialog", "profile-dialog", "check-dialog", "repo-dialog"):
+        body = _dialog(dialog_id)
+        assert "tb-dialog__head" in body and "tb-dialog__content" in body
+        assert "<form" not in body
+    assert "window.confirm" not in JS and "alert(" not in JS
+    assert JS.count("window.tbConfirm(") >= 6
+    assert 'id="ssh-cancel" data-tb-close' in _dialog("ssh-dialog")
 
 
-def test_frontend_exposes_delete_actions_with_confirmation():
-    js = (WEB / "app.js").read_text(encoding="utf-8")
-    assert "delete_ssh_key" in js
-    assert "delete_gpg_key" in js
-    assert "window.confirm" in js
-    assert "tabler:trash" in js
+def test_gpg_passphrase_stays_in_pinentry():
+    gpg = _dialog("gpg-dialog")
+    assert "passphrase" not in gpg and "Pinentry" in gpg
+    assert 'id="gpgWait"' in gpg
+    assert '<option value="rsa4096" selected>RSA 4096</option>' in gpg
 
 
-def test_gpg_dialog_delegates_passphrase_to_native_pinentry():
-    html = (WEB / "index.html").read_text(encoding="utf-8")
-    js = (WEB / "app.js").read_text(encoding="utf-8")
-    start = html.index('id="gpg-dialog"')
-    end = html.index('</dialog>', start)
-    gpg_dialog = html[start:end]
+def test_desktop_waits_for_bridge_without_mock_data():
+    assert "pywebviewready" in JS
+    assert "loadMockData" not in JS and "mock" not in JS.lower()
+    assert "15000" in JS  # connection timeout message instead of fake keys
 
-    assert 'name="passphrase"' not in gpg_dialog
-    assert 'name="confirm"' not in gpg_dialog
-    assert "Pinentry" in gpg_dialog
-    start_js = js.index("async function submitGpg")
-    end_js = js.index("function setTheme", start_js)
-    submit_gpg = js[start_js:end_js]
-    assert "passphrase" not in submit_gpg
+
+def test_theme_persistence_and_embedded_controls():
+    assert "set_theme" in JS and "get_theme" in JS
+    for control in ("standalone-update", "server-status", "modeBtn"):
+        tag = HTML[HTML.rindex("<", 0, HTML.index(f'id="{control}"')):HTML.index(">", HTML.index(f'id="{control}"'))]
+        assert "tb-hide-embedded" in tag, control
+    refresh = HTML[HTML.rindex("<", 0, HTML.index('id="refreshBtn"')):HTML.index(">", HTML.index('id="refreshBtn"'))]
+    assert "tb-hide-embedded" not in refresh  # item 9: refresh stays visible in the Hub
+
+
+def test_ssh_delete_moves_to_trash_and_backups_page_restores():
+    assert "delete_ssh_key" in JS and "移到已刪除" in JS
+    for method in ("list_deleted_ssh_keys", "restore_deleted_ssh_key", "purge_deleted_ssh_key",
+                   "list_config_backups", "read_config_backup", "restore_config_backup", "open_backup_folder"):
+        assert method in JS, method
+
+
+def test_folder_picker_only_changes_ssh_dir_from_ssh_page():
+    assert JS.count("api('set_ssh_directory'") == 1
+    assert "TbDirPicker.open" in JS and "select_folder" in JS
+    assert "km-picker-dialog" in JS  # picker hosted in a modal so it is not hidden behind dialogs
+
+
+def test_git_page_profiles_and_effective_check():
+    for method in ("list_git_profiles", "save_git_profile", "delete_git_profile", "fix_profile_order",
+                   "check_effective_git_config", "get_key_usage", "suggest_ssh_filename", "ssh_filename_taken"):
+        assert method in JS, method
+    assert "resolved_path" in JS
+
+
+def test_css_uses_kit_tokens_and_narrow_layouts():
+    assert "var(--tb-" in CSS
+    assert "@media (max-width: 1100px)" in CSS and "@media (max-width: 700px)" in CSS

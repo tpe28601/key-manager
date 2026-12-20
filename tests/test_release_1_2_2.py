@@ -1,3 +1,4 @@
+from conftest import CURRENT, CURRENT_FILEVERS  # noqa: E402
 """v1.2.2 turned "open backup folder" into a real backup & restore dialog and
 tightened the effective-value check dialog layout."""
 
@@ -13,11 +14,11 @@ WEB = ROOT / "src" / "key_manager" / "web" / "static"
 def test_release_metadata_is_current():
     from key_manager import metadata
 
-    assert metadata.APP_VERSION == "1.3.1"
-    assert metadata.APP_VERSION_LABEL == "1.3.1"
-    assert "filevers=(1, 3, 0, 0)" in (ROOT / "version_info.txt").read_text(encoding="utf-8")
+    assert metadata.APP_VERSION == CURRENT
+    assert metadata.APP_VERSION_LABEL == CURRENT
+    assert CURRENT_FILEVERS in (ROOT / "version_info.txt").read_text(encoding="utf-8")
     manifest = json.loads((ROOT / "tool.json").read_text(encoding="utf-8"))
-    assert manifest["version"] == "1.3.1"
+    assert manifest["version"] == CURRENT
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "## v1.2.2" in changelog
     assert changelog.index("## v1.2.2") < changelog.index("## v1.2.1")
@@ -125,43 +126,3 @@ def test_restore_rejects_missing_foreign_and_traversal_names(git_env):
     with pytest.raises(profiles.ProfileError):
         profiles.restore_backup(foreign.name)
 
-
-def test_backup_page_frontend_wiring():
-    html = (WEB / "index.html").read_text(encoding="utf-8")
-    js = (WEB / "app.js").read_text(encoding="utf-8")
-    css = (WEB / "beta5.css").read_text(encoding="utf-8")
-
-    assert 'data-page="backups"' in html
-    assert '<nav class="nav-list tool-tabs"' in html
-    assert '<section class="page" id="page-backups"' in html
-    assert 'id="backup-list"' in html
-    assert 'id="backup-preview"' in html
-    assert 'id="backup-restore"' in html
-    assert 'id="backup-open-folder"' in html
-    for hook in (
-        "refreshCurrent",
-        "loadBackups",
-        "selectBackup",
-        "restoreSelectedBackup",
-        "list_config_backups",
-        "read_config_backup",
-        "restore_config_backup",
-    ):
-        assert hook in js, hook
-    assert "if (state.page === 'backups')" in js
-    assert "$('#backup-create-form').addEventListener('submit', createRepoBackups);" in js
-    assert ".backup-item" in css
-    assert ".backup-body" in css
-
-
-def test_check_dialog_layout_fixes():
-    css = (WEB / "beta5.css").read_text(encoding="utf-8")
-    js = (WEB / "app.js").read_text(encoding="utf-8")
-
-    # path + browse + run on one line; no empty table gap until results exist
-    assert ".dir-pathbar { display: flex;" in css
-    assert "#profile-check-dialog { width: min(620px" in css
-    assert "#profile-check-dialog.has-result" in css
-    assert "function resetCheckDialog()" in js
-    assert "resetCheckDialog(); $('#profile-check-dialog').showModal();" in js
-    assert "$('#profile-check-dialog').classList.add('has-result');" in js

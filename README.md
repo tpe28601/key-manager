@@ -12,14 +12,14 @@
 - 管理 SSH Agent。
 - 設定 commit 作者，以及 commit 和 tag 的自動簽章。
 - 讓不同資料夾底下的 Repo 使用不同的作者和金鑰，並檢查實際生效的值。
-- 備份和還原 Repo 的 Git 設定。
+- 改設定前自動備份，也能手動備份 Repo 的 Git 設定；刪除的 SSH 金鑰可以還原。
 
 不會顯示或匯出私鑰。Passphrase 由 Git for Windows 和 GnuPG 的原生視窗處理。
 
 ## 需求
 
 - Windows 10 或 11。
-- Git for Windows，預期裝在 `C:\Program Files\Git`。
+- Git for Windows。不在預設位置時會從 PATH 和使用者安裝位置找，也可用 `KM_GIT_ROOT` 指定。
 - 桌面版需要 Microsoft Edge WebView2 Runtime。
 - 從原始碼執行需要 Python 3.11 以上。
 
@@ -31,8 +31,8 @@
 ## 快速開始
 
 1. 開啟 Key Manager，到「SSH 金鑰」按「建立 SSH 金鑰」，再複製公鑰。
-2. 到「Git 設定（全域）」填作者名稱和信箱。
-3. 需要簽章時，到「GPG 金鑰」建立金鑰，再回到 Git 設定選它並按「套用簽章設定」。
+2. 到「Git 設定」，在「全域作者」填名稱和 Email，按「儲存」。
+3. 需要簽章時，到「GPG 金鑰」建立金鑰，再回到「Git 設定」的「全域簽章」選它，打開自動簽章並按「套用」。
 
 網頁版（預設 port 8730）：
 

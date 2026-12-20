@@ -1,3 +1,4 @@
+from conftest import CURRENT, CURRENT_FILEVERS  # noqa: E402
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -7,7 +8,7 @@ def test_project_uses_pywebview_not_qt():
     text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert '"pywebview' in text.lower()
     assert "PySide6" not in text
-    assert 'version = "1.3.1"' in text
+    assert f'version = "{CURRENT}"' in text
     assert 'authors = [{name = "Mike Lin"}]' in text
 
 

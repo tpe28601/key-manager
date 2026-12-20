@@ -1,4 +1,5 @@
 from __future__ import annotations
+from conftest import CURRENT  # noqa: E402
 
 from datetime import datetime, timezone
 from pathlib import Path
@@ -18,7 +19,7 @@ def test_app_info_has_release_identity():
     info = api.get_app_info()
 
     assert info["name"] == "Key Manager"
-    assert info["version"] == "1.3.1"
+    assert info["version"] == CURRENT
     assert info["author"] == "Mike Lin"
     assert info["ui"] == "pywebview"
 

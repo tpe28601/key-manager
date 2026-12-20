@@ -11,7 +11,7 @@ from key_manager.git.config import (
     set_global_signing,
 )
 from key_manager.git.git_for_windows import find_git_for_windows
-from key_manager.gpg.discovery import discover_gpg_keys
+from key_manager.gpg.discovery import discover_gpg_keys, invalidate_cache as invalidate_gpg_cache
 from key_manager.gpg.deletion import delete_gpg_key
 from key_manager.gpg.export import armor_public_key, export_gpg_public_key
 from key_manager.gpg.generation import create_gpg_key
@@ -189,16 +189,24 @@ class KeyManagerApi:
             return _error(exc)
 
     def delete_ssh_key(self, name: str) -> dict[str, Any]:
+        """Move the key pair to <ssh dir>/.km-deleted/<stamp>/ (restorable, 1.4.0)."""
         try:
+            from key_manager.ssh.trash import move_key_to_trash
+
             key = self._ssh_key(name)
-            deleted: list[str] = []
-            for path in (key.public_path, key.private_path):
-                if path.exists():
-                    path.unlink()
-                    deleted.append(str(path))
-            if not deleted:
-                raise FileNotFoundError(f"找不到 SSH Key 檔案：{name}")
-            return _ok(message=f"已刪除 SSH Key：{name}", deleted=deleted)
+            info = detect_platform()
+            agent_note = ""
+            try:
+                agent = get_agent_status()
+                if key.fingerprint in agent.fingerprints:
+                    removed = remove_agent_identity(key.fingerprint)
+                    agent_note = "，並已從 SSH Agent 移除" if removed.returncode == 0 else "（SSH Agent 移除失敗，請手動移除）"
+            except Exception:
+                agent_note = ""
+            record = move_key_to_trash(info.ssh_dir, key.name, [key.private_path, key.public_path],
+                                       fingerprint=key.fingerprint, comment=key.comment)
+            return _ok(message=f"已把 SSH Key「{name}」移到已刪除{agent_note}，可在「備份與還原」還原",
+                       deleted=[str(info.ssh_dir / f) for f in record["files"]], trash=record)
         except Exception as exc:
             return _error(exc)
 
@@ -324,6 +332,9 @@ class KeyManagerApi:
                     "created_at": _iso(key.created_at),
                     "expires_at": _iso(key.expires_at),
                     "has_secret_key": key.has_secret_key,
+                    "validity": key.validity,
+                    "state": key.state(),
+                    "days_left": key.days_left(),
                 }
                 for key in discover_gpg_keys()
             ]
@@ -339,6 +350,7 @@ class KeyManagerApi:
                 str(options.get("expire", "2y")),
                 str(options.get("algorithm", "rsa4096")),
             )
+            invalidate_gpg_cache()
             if result.returncode != 0:
                 raise RuntimeError(result.stderr.strip() or result.stdout.strip() or "建立 GPG Key 失敗")
             return _ok(message="GPG Key 建立完成")
@@ -349,6 +361,7 @@ class KeyManagerApi:
         try:
             self._require_gpg_key(fingerprint)
             result = delete_gpg_key(fingerprint)
+            invalidate_gpg_cache()
             if result.returncode != 0:
                 raise RuntimeError(result.stderr.strip() or result.stdout.strip() or "刪除 GPG Key 失敗")
             return _ok(message="已刪除 GPG Secret/Public Key")
@@ -392,6 +405,12 @@ class KeyManagerApi:
 
     def save_git_signing(self, fingerprint: str, enabled: bool) -> dict[str, Any]:
         try:
+            if enabled and fingerprint:
+                normalized = str(fingerprint).replace(" ", "").upper()
+                match = next((k for k in discover_gpg_keys() if k.fingerprint.upper() == normalized), None)
+                if match is not None and match.state() in ("expired", "revoked"):
+                    label = "已過期" if match.state() == "expired" else "已撤銷"
+                    raise RuntimeError(f"這把 GPG Key {label}，不能用來簽章，請改選其他金鑰")
             set_global_signing(fingerprint, bool(enabled))
             return _ok(message="Git GPG Signing（Commit + Tag）設定已更新")
         except Exception as exc:

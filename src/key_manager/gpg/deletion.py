@@ -3,7 +3,8 @@ from __future__ import annotations
 import re
 
 from key_manager.command import CommandResult, run_command
-from .git_gpg import FIXED_GIT_BASH, find_git_bash
+from key_manager.git.git_for_windows import describe_missing
+from .git_gpg import find_git_bash
 from .runtime import run_git_gpg
 
 
@@ -21,7 +22,7 @@ def delete_gpg_key(fingerprint: str) -> CommandResult:
     """Delete both secret and public parts of one GPG key by full fingerprint."""
     fingerprint = _validate_fingerprint(fingerprint)
     if find_git_bash() is None:
-        return CommandResult(127, "", f"找不到 Git Bash：{FIXED_GIT_BASH}")
+        return CommandResult(127, "", describe_missing("Git Bash（bin\\bash.exe）"))
     return run_git_gpg(
         ["--batch", "--yes", "--delete-secret-and-public-key", fingerprint],
         runner=run_command,

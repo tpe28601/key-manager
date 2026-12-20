@@ -1,273 +1,228 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#f3f5f9">
-  <title>Key Manager</title>
-  <link rel="stylesheet" href="ui-kit.css">
-  <link rel="stylesheet" href="app.css">
-  <link rel="stylesheet" href="beta3.css">
-  <link rel="stylesheet" href="beta4.css">
-  <link rel="stylesheet" href="beta5.css">
-  <!-- 深淺色／強調色：網址 ?theme=&accent=（Hub 嵌入時帶入）> 記憶 > 跟隨系統 -->
-  <script src="tb-theme.js" data-tb-tool></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Key Manager</title>
+<link rel="stylesheet" href="ui-kit.css">
+<link rel="stylesheet" href="app.css">
+<!-- 深淺色／風格：網址 ?theme=&style=（Hub 嵌入時帶入）> 記憶 > 預設 -->
+<script src="tb-theme.js" data-tb-tool></script>
 </head>
 <body class="tb-app">
-  <div class="app-shell">
-    <header class="topbar tb-theme-toolbar">
-      <div class="brand">
-        <span class="tb-card__icon"><i data-tb-icon="key" data-size="17"></i></span>
-        <div class="brand-copy"><strong>Key Manager</strong><span>SSH &amp; GPG</span></div>
-      </div>
-      <div class="topbar-controls">
-        <div class="topbar-meta">
-          <strong id="footer-version">v1.0 Preview</strong>
-          <span>作者：<span id="footer-author">Mike Lin</span></span>
-        </div>
-        <div class="server-status" id="server-status" hidden>
-          <span id="server-port">本機服務 port —</span>
-          <span class="tb-badge" id="server-state" role="status">連線中…</span>
-        </div>
-        <button id="standalone-update" class="tb-btn tb-btn--icon tb-hidden tb-theme-control" type="button" data-update-bridge="pywebview" hidden><i data-tb-icon="download" aria-hidden="true"></i></button>
-        <button class="tb-btn tb-btn--icon tb-theme-control" id="refresh-btn" type="button" title="重新整理" aria-label="重新整理"><span class="icon" data-icon="tabler:refresh"></span></button>
-        <button class="tb-btn tb-btn--icon tb-theme-control" id="theme-btn" type="button" title="切換主題" aria-label="切換主題"><span class="icon" data-icon="tabler:device-desktop"></span></button>
-      </div>
-    </header>
-    <nav class="nav-list tool-tabs" aria-label="主要導覽">
-      <button class="tb-tab is-active" data-page="dashboard" type="button" aria-current="page"><i data-tb-icon="layout-dashboard" data-anim="pop"></i>總覽</button>
-      <button class="tb-tab" data-page="ssh" type="button"><i data-tb-icon="key" data-anim="bounce"></i>SSH 金鑰</button>
-      <button class="tb-tab" data-page="gpg" type="button"><i data-tb-icon="shield" data-anim="wiggle"></i>GPG 金鑰</button>
-      <button class="tb-tab" data-page="git" type="button"><i data-tb-icon="git-branch" data-anim="nudge"></i>Git 設定（全域）</button>
-      <button class="tb-tab" data-page="profiles" type="button"><i data-tb-icon="folder" data-anim="pop"></i>資料夾設定</button>
-      <button class="tb-tab" data-page="backups" type="button"><i data-tb-icon="history"></i>備份與還原</button>
+<div class="km-shell">
+  <!-- 頁首：分頁＋重新整理；嵌在 Hub 時只藏服務狀態、更新與深淺色 -->
+  <header class="tb-appbar km-appbar">
+    <div class="tb-appbar__brand"><span class="km-logo"><i data-tb-icon="key" data-size="16"></i></span><span class="tb-appbar__title">Key Manager</span><span class="tb-appbar__ver" id="appVer"></span></div>
+    <nav class="tb-appbar__tabs" id="tabs" aria-label="主要分頁">
+      <button type="button" class="tb-tab" data-tab="v-home" data-page="dashboard" title="總覽"><i data-tb-icon="layout-dashboard" data-size="15"></i>總覽<span class="km-tabn" id="tabnHome" hidden></span></button>
+      <button type="button" class="tb-tab" data-tab="v-ssh" data-page="ssh" title="SSH 金鑰"><i data-tb-icon="key" data-size="15"></i>SSH 金鑰</button>
+      <button type="button" class="tb-tab" data-tab="v-gpg" data-page="gpg" title="GPG 金鑰"><i data-tb-icon="shield" data-size="15"></i>GPG 金鑰</button>
+      <button type="button" class="tb-tab" data-tab="v-git" data-page="git" title="Git 設定"><i data-tb-icon="git-branch" data-size="15"></i>Git 設定</button>
+      <button type="button" class="tb-tab" data-tab="v-bak" data-page="backups" title="備份與還原"><i data-tb-icon="history" data-size="15"></i>備份與還原</button>
     </nav>
+    <div class="tb-appbar__end">
+      <button type="button" class="tb-btn tb-btn--ghost tb-btn--icon tb-btn--sm" id="refreshBtn" title="重新整理（F5）" aria-label="重新整理"><i data-tb-icon="refresh-cw"></i></button>
+      <button id="standalone-update" class="tb-btn tb-btn--ghost tb-btn--icon tb-hidden tb-hide-embedded" type="button" data-update-bridge="pywebview" hidden><i data-tb-icon="download" aria-hidden="true"></i></button>
+      <span class="tb-svc tb-hide-embedded" id="server-status" role="status" hidden><span class="tb-dot" id="server-dot"></span><span id="server-port">本機服務</span><span class="tb-sr-only" id="server-state">連線中…</span></span>
+      <button type="button" class="tb-btn tb-btn--ghost tb-btn--icon tb-hide-embedded" id="modeBtn" title="切換深淺色" aria-label="切換深淺色"><i data-tb-icon="moon"></i></button>
+    </div>
+  </header>
 
-    <main class="content-scroll">
-      <section class="page active" id="page-dashboard">
-        <div class="page-heading"><div><h1>總覽</h1><p>查看 SSH、GPG 與 Git 的目前狀態</p></div></div>
-        <div class="dashboard-grid">
-          <article class="status-card tb-theme-panel"><div class="card-label">SSH</div><div class="card-value" id="dash-ssh">讀取中…</div></article>
-          <article class="status-card tb-theme-panel"><div class="card-label">GPG</div><div class="card-value" id="dash-gpg">讀取中…</div></article>
-          <article class="status-card tb-theme-panel"><div class="card-label">Git Identity</div><div class="card-value" id="dash-git">讀取中…</div></article>
-          <article class="status-card tb-theme-panel"><div class="card-label">Git GPG Signing</div><div class="card-value" id="dash-signing">讀取中…</div></article>
-          <article class="status-card tb-theme-panel clickable" id="dash-profiles-card" data-action="open-profiles" role="button" tabindex="0" aria-label="前往資料夾設定"><div class="card-label">資料夾設定</div><div class="card-value" id="dash-profiles">讀取中…</div></article>
-        </div>
-        <div class="action-row">
-          <button class="button primary tb-theme-control" data-action="open-ssh-create"><span class="icon" data-icon="tabler:key"></span>建立 SSH 金鑰</button>
-          <button class="button tb-theme-control" data-action="open-gpg-create"><span class="icon" data-icon="tabler:shield-lock"></span>建立 GPG 金鑰</button>
-          <button class="button tb-theme-control" data-action="open-git"><span class="icon" data-icon="tabler:brand-git"></span>設定 Git GPG Signing</button>
-        </div>
-      </section>
+  <div class="km-connecting" id="connecting" role="status"><span class="tb-spinner"></span><span id="connectingText">正在連線到 Key Manager…</span></div>
 
-      <section class="page" id="page-ssh">
-        <div class="page-heading split"><div><h1>SSH 金鑰</h1><p id="ssh-status">管理本機 Public Key 與 SSH Agent</p></div><div class="page-heading-actions"><button class="button tb-theme-control" id="agent-manage-btn"><span class="icon" data-icon="tabler:key"></span>管理 Agent</button><button class="button primary tb-theme-control" id="ssh-create-btn"><span class="icon" data-icon="tabler:plus"></span>建立 SSH 金鑰</button></div></div>
-        <div class="notice"><span class="icon" data-icon="tabler:info-circle"></span><span>SSH Agent 是暫存已解鎖私鑰的可選功能；未啟動不影響 Public Key 複製或匯出。</span></div>
-        <div class="table-wrap tb-theme-panel" role="region" aria-label="SSH 金鑰清單" tabindex="0">
-          <table class="keys-table"><thead><tr><th scope="col">名稱</th><th scope="col">類型</th><th scope="col">Fingerprint</th><th scope="col">Comment</th><th scope="col">使用位置</th><th scope="col" class="right">操作</th></tr></thead><tbody id="ssh-body"></tbody></table>
-          <div class="empty-state" id="ssh-empty">尚未找到 SSH Public Key</div>
-        </div>
-      </section>
-
-      <section class="page" id="page-gpg">
-        <div class="page-heading split"><div><h1>GPG 金鑰</h1><p id="gpg-status">Key 列表由 Git Bash 中的 gpg 提供</p></div><button class="button primary tb-theme-control" id="gpg-create-btn"><span class="icon" data-icon="tabler:plus"></span>建立 GPG 金鑰</button></div>
-        <div class="notice"><span class="icon" data-icon="tabler:terminal-2"></span><span>Backend：C:\Program Files\Git\bin\bash.exe -lc "gpg …"，與你在 Git Bash 手動執行的環境一致。</span></div>
-        <div class="table-wrap tb-theme-panel" role="region" aria-label="GPG 金鑰清單" tabindex="0">
-          <table class="keys-table"><thead><tr><th scope="col">使用者</th><th scope="col">演算法</th><th scope="col">Fingerprint</th><th scope="col">到期日</th><th scope="col">使用位置</th><th scope="col" class="right">操作</th></tr></thead><tbody id="gpg-body"></tbody></table>
-          <div class="empty-state" id="gpg-empty">尚未找到 GPG Secret Key</div>
-        </div>
-      </section>
-
-      <section class="page" id="page-git">
-        <div class="page-heading"><div>
-          <h1>Git 設定（全域）</h1>
-          <p>設定目前使用者的 Git 預設值。各 Repo 可透過「資料夾設定」或自己的 Git 設定覆蓋這些值。</p>
-        </div></div>
-        <div class="notice" id="git-status" role="status" hidden></div>
-        <div class="form-panel tb-theme-panel">
-          <h2>Commit 作者資訊</h2>
-          <p class="panel-intro">Git 會把這個名稱和電子郵件寫入新建立的 Commit。</p>
-          <div class="form-grid"><label>名稱（user.name）<input id="git-name" autocomplete="off"></label><label>電子郵件（user.email）<input class="tb-theme-control" id="git-email" type="email" autocomplete="off"></label></div>
-          <div class="action-row"><button class="button primary tb-theme-control" id="git-save-identity"><span class="icon" data-icon="tabler:device-floppy"></span>儲存作者資訊</button></div>
-        </div>
-        <div class="form-panel tb-theme-panel">
-          <h2>Commit 與 Tag 的 GPG 簽章</h2>
-          <p class="panel-intro">先選一把 GPG 金鑰，再開啟自動簽章並套用。這個開關會同時設定 Commit 和 Tag。</p>
-          <div class="form-grid single">
-            <label>GPG 簽章金鑰<select class="tb-theme-control" id="git-signing-key"></select></label>
-            <label>完整指紋（Fingerprint）<input id="git-fingerprint" readonly></label>
-            <label>簽章格式（gpg.format）<input id="git-format" readonly></label>
-            <label>GPG 程式路徑（gpg.program）<input id="git-program" readonly></label>
+  <main class="km-main" id="main" hidden>
+    <!-- ================= 總覽 ================= -->
+    <section class="km-page km-scroll" id="v-home" hidden>
+      <div class="km-metrics" id="homeMetrics"></div>
+      <div class="km-home">
+        <section class="tb-card km-attn">
+          <div class="km-head"><h2 class="tb-card__title">需要注意</h2><span class="tb-badge" id="attnN">0</span></div>
+          <div class="tb-list" id="attnList"></div>
+        </section>
+        <section class="tb-card km-env">
+          <div class="km-head"><h2 class="tb-card__title">環境</h2><span class="tb-muted tb-small">Key Manager 實際使用的程式與位置</span></div>
+          <dl class="tb-kv" id="envKv"></dl>
+          <div class="km-quick">
+            <button type="button" class="tb-btn tb-btn--sm" data-go="ssh-new"><i data-tb-icon="plus"></i>建立 SSH 金鑰</button>
+            <button type="button" class="tb-btn tb-btn--sm" data-go="gpg-new"><i data-tb-icon="plus"></i>建立 GPG 金鑰</button>
+            <button type="button" class="tb-btn tb-btn--sm" data-go="check"><i data-tb-icon="search"></i>檢查某個 Repo 的生效值</button>
           </div>
-          <label class="switch-row"><input type="checkbox" id="git-signing-enabled"><span class="switch"></span><span>啟用自動簽章（Commit 與 Tag）</span></label>
-          <div class="action-row"><button class="button tb-theme-control" id="git-save-signing"><span class="icon" data-icon="tabler:signature"></span>套用簽章設定</button></div>
-        </div>
-      </section>
+        </section>
+      </div>
+    </section>
 
-      <section class="page" id="page-profiles">
-        <div class="page-heading"><div>
-          <h1>資料夾設定（Profiles）</h1>
-          <p>為指定資料夾及其子資料夾內的 Repo 設定 Commit 作者、GPG 簽章或 SSH 金鑰。未指定的值沿用全域設定。</p>
-          <p>例如把 <code>D:/Work/ClientA</code> 加到公司用的 Profile，底下的 Repo 就能套用公司的名稱、信箱和金鑰。用「檢查生效值」確認 Git 實際讀到的值及來源。</p>
-        </div></div>
-        <div class="form-panel tb-theme-panel" id="git-profiles-panel">
-          <div class="profile-toolbar" role="group" aria-label="資料夾設定操作">
-            <button class="button primary tb-theme-control" id="profile-add-btn" type="button"><span class="icon" data-icon="tabler:plus"></span>新增設定</button>
-            <button class="button tb-theme-control" id="profile-check-btn" type="button"><span class="icon" data-icon="tabler:search"></span>檢查生效值</button>
-          </div>
-          <div class="profile-list" id="profile-list"></div>
-          <div class="empty-state visible" id="profile-empty">尚未建立資料夾設定。按「新增設定」開始。</div>
-          <div class="profile-global-path" id="profile-global-path"></div>
-        </div>
-      </section>
+    <!-- ================= SSH ================= -->
+    <section class="km-page" id="v-ssh" hidden>
+      <div class="km-bar">
+        <button type="button" class="km-pathchip" id="sshDirBtn" title="變更或恢復 SSH 資料夾"><i data-tb-icon="folder" data-size="14"></i><span class="tb-muted">SSH 資料夾</span><code id="sshDir">—</code><i data-tb-icon="chevron-down" data-size="13"></i></button>
+        <button type="button" class="km-agent" id="agentBtn" title="管理 SSH Agent"><span class="tb-dot" id="agentDot"></span><span id="agentText">SSH Agent</span><span class="tb-muted">管理</span></button>
+        <span class="tb-spacer"></span>
+        <input class="tb-input km-search" id="sshSearch" type="search" placeholder="搜尋名稱、Comment、指紋" aria-label="搜尋 SSH 金鑰">
+        <button type="button" class="tb-btn tb-btn--primary tb-btn--sm" id="sshNew"><i data-tb-icon="plus"></i>建立 SSH 金鑰</button>
+      </div>
+      <div class="km-split">
+        <div class="tb-card km-listcard"><div class="km-keylist" id="sshList" role="listbox" aria-label="SSH 金鑰"></div></div>
+        <div class="tb-card km-detail" id="sshDetail"></div>
+      </div>
+    </section>
 
-      <section class="page" id="page-backups" aria-labelledby="backup-title">
-        <div class="page-heading split">
-          <div>
-            <h1 id="backup-title">備份與還原</h1>
-            <p>建立 Repo 的本機 Git 設定備份，也可查閱既有的全域和資料夾設定備份。每個設定檔保留最近 20 份。</p>
+    <!-- ================= GPG ================= -->
+    <section class="km-page" id="v-gpg" hidden>
+      <div class="km-bar">
+        <span class="km-pathchip km-pathchip--static"><i data-tb-icon="terminal" data-size="14"></i><span class="tb-muted">透過</span><code>Git Bash gpg</code></span>
+        <span class="tb-spacer"></span>
+        <input class="tb-input km-search" id="gpgSearch" type="search" placeholder="搜尋名稱、Email、指紋" aria-label="搜尋 GPG 金鑰">
+        <button type="button" class="tb-btn tb-btn--primary tb-btn--sm" id="gpgNew"><i data-tb-icon="plus"></i>建立 GPG 金鑰</button>
+      </div>
+      <div class="km-split">
+        <div class="tb-card km-listcard"><div class="km-keylist" id="gpgList" role="listbox" aria-label="GPG 金鑰"></div></div>
+        <div class="tb-card km-detail" id="gpgDetail"></div>
+      </div>
+    </section>
+
+    <!-- ================= Git 設定（全域＋資料夾） ================= -->
+    <section class="km-page km-scroll" id="v-git" hidden>
+      <div class="tb-callout tb-callout--warn" id="gitWarn" hidden><i data-tb-icon="triangle-alert"></i><div id="gitWarnText"></div></div>
+      <div class="km-gitglobal">
+        <section class="tb-card">
+          <div class="km-head"><h2 class="tb-card__title">全域作者</h2><span class="tb-muted tb-small">沒被資料夾設定蓋掉的 Repo 都用這組</span></div>
+          <div class="km-form2">
+            <label class="tb-field"><span class="tb-field__label">名稱 <code>user.name</code></span><input class="tb-input" id="gName" autocomplete="off"></label>
+            <label class="tb-field"><span class="tb-field__label">Email <code>user.email</code></span><input class="tb-input" id="gEmail" type="email" autocomplete="off"></label>
           </div>
-          <button class="button tb-theme-control" id="backup-open-folder" type="button"><span class="icon" data-icon="tabler:folder-open"></span><span id="backup-folder-label">開啟備份資料夾</span></button>
+          <div class="km-cardfoot"><span class="tb-muted tb-small km-ellipsis" id="gFile"></span><button type="button" class="tb-btn tb-btn--sm" disabled id="gSaveId"><i data-tb-icon="save"></i>儲存</button></div>
+        </section>
+        <section class="tb-card">
+          <div class="km-head"><h2 class="tb-card__title">全域簽章</h2><label class="tb-switch km-switch"><input type="checkbox" id="gSign">Commit 與 Tag 自動簽章</label></div>
+          <label class="tb-field"><span class="tb-field__label">簽章金鑰 <code>user.signingkey</code></span><select class="tb-input" id="gKey"></select></label>
+          <div class="km-keyline" id="gKeyLine"></div>
+          <div class="km-cardfoot"><span class="tb-muted tb-small km-ellipsis" id="gProgram"></span><button type="button" class="tb-btn tb-btn--sm" disabled id="gSaveSign"><i data-tb-icon="signature"></i>套用</button></div>
+        </section>
+      </div>
+      <div class="km-sectionbar">
+        <div><h2 class="tb-section-title">資料夾設定</h2><div class="tb-muted tb-small">放在指定資料夾底下的 Repo，改用這裡的作者、簽章或 SSH 金鑰；沒設定的欄位沿用全域。</div></div>
+        <span class="tb-spacer"></span>
+        <button type="button" class="tb-btn tb-btn--sm" id="checkBtn"><i data-tb-icon="search"></i>檢查生效值</button>
+        <button type="button" class="tb-btn tb-btn--primary tb-btn--sm" id="pfNew"><i data-tb-icon="plus"></i>新增資料夾設定</button>
+      </div>
+      <div class="km-profiles" id="profiles"></div>
+      <div class="tb-empty km-empty" id="profilesEmpty" hidden>還沒有資料夾設定。按「新增資料夾設定」，例如讓 D:/Work 底下的 Repo 改用公司的 Email 和金鑰。</div>
+    </section>
+
+    <!-- ================= 備份與還原 ================= -->
+    <section class="km-page" id="v-bak" hidden>
+      <div class="km-bar">
+        <div class="tb-chips" id="bakChips">
+          <button type="button" class="tb-chip" data-chip="all" aria-pressed="true">全部</button>
+          <button type="button" class="tb-chip" data-chip="global" aria-pressed="false">全域 .gitconfig</button>
+          <button type="button" class="tb-chip" data-chip="profile" aria-pressed="false">資料夾設定</button>
+          <button type="button" class="tb-chip" data-chip="repo" aria-pressed="false">Repo 設定</button>
+          <button type="button" class="tb-chip" data-chip="deleted" aria-pressed="false">已刪除</button>
         </div>
-        <label class="form-panel tb-theme-panel" id="backup-location" hidden>
-          備份資料夾路徑
-          <input id="backup-location-path" class="tb-theme-control" type="text" readonly>
-        </label>
-        <form class="form-panel tb-theme-panel backup-create" id="backup-create-form">
-          <h2>建立 Repo 設定備份</h2>
-          <label for="backup-repo-path">Repo 或上層資料夾</label>
-          <div class="dir-pathbar">
-            <input id="backup-repo-path" class="tb-theme-control" type="text" required spellcheck="false">
-            <button class="button tb-theme-control" id="backup-repo-browse" type="button"><span class="icon" data-icon="tabler:folder-open"></span>瀏覽</button>
-          </div>
-          <div class="backup-create-actions">
-            <label><span>備份範圍</span><select id="backup-repo-scope" class="tb-theme-control" aria-describedby="backup-create-note">
-              <option value="single">所在的單一 Repo</option>
-              <option value="recursive">掃描底下的多個 Repo</option>
-            </select></label>
-            <button class="button primary tb-theme-control" id="backup-create" type="submit"><span class="icon" data-icon="tabler:plus"></span>建立備份</button>
-          </div>
-          <p class="muted" id="backup-create-note">單一模式可選 Repo 或 Repo 裡的資料夾。批次模式會備份選定位置本身的 Repo（若有），以及掃描找到的最多 50 個子 Repo。每份備份包含該 Repo 的本機 Git 設定檔。</p>
-          <p class="muted" id="backup-create-status" role="status" hidden></p>
-        </form>
-        <div class="backup-body">
-          <section class="form-panel tb-theme-panel backup-side">
-            <h2>備份清單</h2>
-            <div class="backup-list" id="backup-list"></div>
-            <div class="empty-state visible" id="backup-empty" role="status">載入備份中…</div>
-          </section>
-          <section class="form-panel tb-theme-panel backup-detail">
-            <h2>備份預覽</h2>
-            <p id="backup-detail" class="muted" role="status">請從清單選擇一份備份。</p>
-            <pre class="backup-preview" id="backup-preview" tabindex="0">選擇備份後即可預覽內容</pre>
-            <div class="action-row backup-actions">
-              <button class="button primary tb-theme-control" id="backup-restore" type="button" disabled><span class="icon" data-icon="tabler:history"></span>還原所選備份</button>
-            </div>
-          </section>
-        </div>
-      </section>
-    </main>
+        <span class="tb-spacer"></span>
+        <button type="button" class="tb-btn tb-btn--sm" id="bakFolder"><i data-tb-icon="folder-open"></i>開啟備份資料夾</button>
+        <button type="button" class="tb-btn tb-btn--sm" id="bakRepo"><i data-tb-icon="plus"></i>備份 Repo 設定…</button>
+      </div>
+      <div class="km-split km-split--bak">
+        <div class="tb-card km-listcard"><div class="km-baklist" id="bakList" role="listbox" aria-label="備份"></div></div>
+        <div class="tb-card km-detail" id="bakDetail"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ===== 建立 SSH 金鑰 ===== -->
+<dialog class="tb-dialog" id="ssh-dialog" aria-labelledby="sshDlgT">
+  <div class="tb-dialog__head"><h2 class="tb-dialog__title" id="sshDlgT">建立 SSH 金鑰</h2><button type="button" class="tb-btn tb-btn--ghost tb-btn--icon tb-dialog__close" data-tb-close aria-label="關閉"><i data-tb-icon="x"></i></button></div>
+  <div class="tb-dialog__content km-dlgform">
+    <div class="tb-field"><span class="tb-field__label">演算法</span>
+      <div class="tb-seg" id="sshAlgo" role="radiogroup" aria-label="演算法"><button type="button" class="tb-seg__btn" data-v="ed25519" aria-pressed="true">ED25519<span class="tb-badge tb-badge--ok">建議</span></button><button type="button" class="tb-seg__btn" data-v="rsa4096" aria-pressed="false">RSA 4096</button></div></div>
+    <label class="tb-field"><span class="tb-field__label">檔名</span><input class="tb-input tb-input--mono" name="filename" id="sshFile" required autocomplete="off" spellcheck="false"><span class="tb-field__hint" id="sshFileHint"></span><span class="tb-field__error" id="sshFileErr" hidden></span></label>
+    <label class="tb-field"><span class="tb-field__label">Comment（通常填 Email）</span><input class="tb-input" name="comment" id="sshComment" autocomplete="off"></label>
+    <div class="km-form2">
+      <label class="tb-field"><span class="tb-field__label">密碼（可留白）</span><input class="tb-input" name="passphrase" id="sshPass" type="password" autocomplete="new-password"></label>
+      <label class="tb-field"><span class="tb-field__label">再輸入一次</span><input class="tb-input" name="confirm" id="sshPass2" type="password" autocomplete="new-password"><span class="tb-field__error" id="sshPassErr" hidden>兩次不一樣</span></label>
+    </div>
+    <div class="tb-callout tb-callout--warn" id="sshLiteNote" hidden><i data-tb-icon="info"></i><div>這個版本沒有 cryptography 套件，會改用 ssh-keygen 建立。設定密碼時，密碼會出現在 ssh-keygen 的命令列上（同一個 Windows 帳號的其他程式看得到）。介意的話可以先留白，之後在 Git Bash 用 <code>ssh-keygen -p</code> 加密碼。</div></div>
   </div>
+  <div class="tb-dialog__foot"><button type="button" class="tb-btn" id="ssh-cancel" data-tb-close>取消</button><button type="button" class="tb-btn tb-btn--primary" data-submit id="ssh-submit">建立</button></div>
+</dialog>
 
-  <dialog id="ssh-dialog" class="modal tb-theme-dialog"><form method="dialog" id="ssh-form"><div class="modal-head"><div><h2>建立 SSH 金鑰</h2><p>預設使用 RSA 4096</p></div><button class="icon-button tb-theme-control" id="ssh-cancel-x" type="button" aria-label="關閉"><span class="icon" data-icon="tabler:x"></span></button></div><div class="modal-body"><label>名稱<input name="filename" value="id_rsa" required></label><label>Email / Comment<input class="tb-theme-control" name="comment" type="text"></label><label>演算法<select class="tb-theme-control" name="algorithm"><option value="rsa4096" selected>RSA 4096</option><option value="ed25519">ED25519</option></select></label><label>Passphrase<input class="tb-theme-control" name="passphrase" type="password" autocomplete="new-password"></label><label>確認 Passphrase<input class="tb-theme-control" name="confirm" type="password" autocomplete="new-password"></label></div><div class="modal-actions"><button class="button tb-theme-control" id="ssh-cancel" type="button">取消</button><button class="button primary tb-theme-control" id="ssh-submit" type="submit">建立</button></div></form></dialog>
-
-  <dialog id="gpg-dialog" class="modal tb-theme-dialog"><form method="dialog" id="gpg-form"><div class="modal-head"><div><h2>建立 GPG 金鑰</h2><p>使用 Git Bash 內的 GPG</p></div><button class="icon-button tb-theme-control" id="gpg-cancel-x" type="button" aria-label="關閉"><span class="icon" data-icon="tabler:x"></span></button></div><div class="modal-body"><label>Name<input name="name" required></label><label>Email<input class="tb-theme-control" name="email" type="email" required></label><label>演算法<select class="tb-theme-control" name="algorithm"><option value="rsa4096" selected>RSA 4096</option><option value="ed25519">ED25519</option></select></label><label>有效期限<select class="tb-theme-control" name="expire"><option value="1y">1 年</option><option value="2y" selected>2 年</option><option value="3y">3 年</option><option value="5y">5 年</option><option value="0">不過期</option></select></label><div class="notice"><span class="icon" data-icon="tabler:shield-lock"></span><span>密碼由 GnuPG 的 Pinentry 視窗設定。Key Manager 不會讀取、保存或傳送 GPG Passphrase。</span></div></div><div class="modal-actions"><button class="button tb-theme-control" id="gpg-cancel" type="button">取消</button><button class="button primary tb-theme-control" id="gpg-submit" type="submit">建立</button></div></form></dialog>
-
-
-  <!-- 資料夾挑選改用 ui-kit tb-dirpicker.js 共用元件（DOM 由元件動態產生） -->
-  <dialog id="agent-dialog" class="modal tb-theme-dialog agent-modal">
-    <div class="modal-head">
-      <div><h2>SSH Agent 管理</h2><p id="agent-manager-status">讀取中…</p></div>
-      <button class="icon-button tb-theme-control" id="agent-cancel-x" type="button" aria-label="關閉"><span class="icon" data-icon="tabler:x"></span></button>
+<!-- ===== 建立 GPG 金鑰（密碼由 GnuPG 的 Pinentry 視窗處理） ===== -->
+<dialog class="tb-dialog" id="gpg-dialog" aria-labelledby="gpgDlgT">
+  <div class="tb-dialog__head"><h2 class="tb-dialog__title" id="gpgDlgT">建立 GPG 金鑰</h2><button type="button" class="tb-btn tb-btn--ghost tb-btn--icon tb-dialog__close" data-tb-close aria-label="關閉"><i data-tb-icon="x"></i></button></div>
+  <div class="tb-dialog__content km-dlgform" id="gpgFields">
+    <div class="km-form2">
+      <label class="tb-field"><span class="tb-field__label">名稱</span><input class="tb-input" name="name" id="gpgName" required autocomplete="off"></label>
+      <label class="tb-field"><span class="tb-field__label">Email</span><input class="tb-input" name="email" id="gpgEmail" type="email" required autocomplete="off"><span class="tb-field__hint">要跟 Git 的 user.email 一樣，GitHub 才會顯示已驗證</span></label>
     </div>
-    <div class="modal-body agent-modal-body">
-      <div class="notice agent-notice"><span class="icon" data-icon="tabler:info-circle"></span><span>Agent 只暫存已解鎖的 Private Key。移除 Agent 內的 Key 不會刪除硬碟上的 Key 檔案。</span></div>
-      <div class="table-wrap tb-theme-panel agent-table-wrap">
-        <table class="agent-table"><thead><tr><th>名稱 / Comment</th><th>類型</th><th>Fingerprint</th><th class="right">操作</th></tr></thead><tbody id="agent-body"></tbody></table>
-        <div class="empty-state" id="agent-empty">Agent 目前沒有載入 Key</div>
-      </div>
+    <div class="km-form2">
+      <label class="tb-field"><span class="tb-field__label">演算法</span><select class="tb-input" name="algorithm" id="gpgAlgo"><option value="ed25519">ED25519</option><option value="rsa4096" selected>RSA 4096</option></select></label>
+      <label class="tb-field"><span class="tb-field__label">有效期限</span><select class="tb-input" name="expire" id="gpgExpire"><option value="1y">1 年</option><option value="2y" selected>2 年</option><option value="3y">3 年</option><option value="5y">5 年</option><option value="0">不過期</option></select></label>
     </div>
-    <div class="modal-actions agent-actions">
-      <button class="button primary tb-theme-control" id="agent-start" type="button"><span class="icon" data-icon="tabler:plus"></span>啟動 Agent</button>
-      <button class="button tb-theme-control" id="agent-clear" type="button"><span class="icon" data-icon="tabler:trash"></span>清空全部 Key</button>
-      <button class="button tb-theme-control" id="agent-stop" type="button"><span class="icon" data-icon="tabler:x"></span>停止 Agent</button>
-      <button class="button tb-theme-control" id="agent-close" type="button">關閉</button>
-    </div>
-  </dialog>
+    <div class="tb-callout"><i data-tb-icon="info"></i><div>按「建立」後會跳出 GnuPG 的密碼視窗（Pinentry）。Key Manager 不會讀取、保存或傳送 GPG 密碼。</div></div>
+  </div>
+  <div class="km-waiting" id="gpgWait" hidden><span class="tb-spinner tb-spinner--lg"></span><div><b>等待你在 Pinentry 視窗輸入密碼…</b><div class="tb-muted tb-small">視窗可能在其他視窗後面。這段時間其他分頁照常可用；關掉這個對話框也會在背景繼續等。</div></div></div>
+  <div class="tb-dialog__foot"><button type="button" class="tb-btn" id="gpg-cancel" data-tb-close>取消</button><button type="button" class="tb-btn tb-btn--primary" data-submit id="gpg-submit">建立</button></div>
+</dialog>
 
-  <dialog id="profile-dialog" class="modal tb-theme-dialog profile-modal">
-    <form method="dialog" id="profile-form">
-      <div class="modal-head">
-        <div><h2 id="profile-dialog-title">新增資料夾設定</h2><p>Git 會依 Repo 的 Git 目錄位置載入這份設定。</p></div>
-        <button class="icon-button tb-theme-control" id="profile-cancel-x" type="button" aria-label="關閉"><span class="icon" data-icon="tabler:x"></span></button>
-      </div>
-      <div class="modal-body profile-modal-body">
-        <div class="notice" id="pf-note-banner" hidden><span class="icon" data-icon="tabler:info-circle"></span><span id="pf-note-banner-text"></span></div>
-        <div class="form-grid">
-          <label>名稱<input id="pf-name" autocomplete="off" required></label>
-          <label>備註<input id="pf-note" autocomplete="off"></label>
-        </div>
-        <div class="pf-folders-head"><strong>資料夾</strong><span class="muted">可加入多個資料夾，範圍包含子資料夾內的 Repo</span><button class="button small tb-theme-control" id="pf-add-folder" type="button"><span class="icon" data-icon="tabler:plus"></span>新增資料夾</button></div>
-        <ul class="pf-folders" id="pf-folders"></ul>
-        <div class="pf-fields-head"><strong>設定值</strong><span class="muted">選「沿用全域」會省略這個欄位，交由 Git 依設定優先順序取值</span></div>
-        <div class="form-grid">
-          <div class="pf-field">
-            <label>Commit 作者名稱（user.name）<input id="pf-user-name" autocomplete="off" disabled></label>
-            <label class="pf-inherit"><input type="checkbox" id="pf-inherit-name" checked><span>沿用全域</span></label>
-          </div>
-          <div class="pf-field">
-            <label>Commit 作者信箱（user.email）<input class="tb-theme-control" id="pf-user-email" type="email" autocomplete="off" disabled></label>
-            <label class="pf-inherit"><input type="checkbox" id="pf-inherit-email" checked><span>沿用全域</span></label>
-          </div>
-          <div class="pf-field">
-            <label>GPG 簽章金鑰（user.signingkey）<select class="tb-theme-control" id="pf-signing-key"></select></label>
-            <input class="tb-theme-control" id="pf-signing-custom" type="text" placeholder="貼上完整 40 字元 Fingerprint" autocomplete="off" hidden>
-          </div>
-          <div class="pf-field">
-            <label>Commit 自動簽章（commit.gpgsign）<select class="tb-theme-control" id="pf-commit-gpgsign"><option value="" selected>沿用全域</option><option value="true">啟用</option><option value="false">停用</option></select></label>
-          </div>
-          <div class="pf-field">
-            <label>Tag 自動簽章（tag.gpgSign）<select class="tb-theme-control" id="pf-tag-gpgsign"><option value="" selected>沿用全域</option><option value="true">啟用</option><option value="false">停用</option></select></label>
-          </div>
-          <div class="pf-field">
-            <label>遠端連線用的 SSH 金鑰（core.sshCommand）<select class="tb-theme-control" id="pf-ssh-key"></select></label>
-            <input class="tb-theme-control" id="pf-ssh-custom" type="text" placeholder='ssh -i "C:/keys/id_work" -o IdentitiesOnly=yes' autocomplete="off" hidden>
-          </div>
-        </div>
-      </div>
-      <div class="modal-actions">
-        <button class="button tb-theme-control" id="profile-cancel" type="button">取消</button>
-        <button class="button primary tb-theme-control" id="profile-submit" type="submit">儲存</button>
-      </div>
-    </form>
-  </dialog>
+<!-- ===== SSH Agent ===== -->
+<dialog class="tb-dialog tb-dialog--lg" id="agent-dialog" aria-labelledby="agentDlgT">
+  <div class="tb-dialog__head"><h2 class="tb-dialog__title" id="agentDlgT">SSH Agent</h2><span class="tb-badge" id="agentBadge">讀取中…</span><button type="button" class="tb-btn tb-btn--ghost tb-btn--icon tb-dialog__close" data-tb-close aria-label="關閉"><i data-tb-icon="x"></i></button></div>
+  <div class="tb-dialog__content">
+    <p class="tb-muted tb-small km-p">Agent 只在記憶體暫存解鎖過的私鑰。從 Agent 移除不會刪掉硬碟上的檔案。</p>
+    <div class="tb-list" id="agentList"></div>
+    <div class="tb-empty km-empty" id="agentEmpty" hidden>Agent 目前沒有載入任何金鑰</div>
+  </div>
+  <div class="tb-dialog__foot"><button type="button" class="tb-btn tb-btn--ghost tb-btn--danger" id="agentStop">停止 Agent</button><button type="button" class="tb-btn" id="agentStart"><i data-tb-icon="play"></i>啟動 Agent</button><span class="tb-spacer"></span><button type="button" class="tb-btn" id="agentClear">全部移除</button><button type="button" class="tb-btn tb-btn--primary" data-tb-close>完成</button></div>
+</dialog>
 
-  <dialog id="profile-check-dialog" class="modal tb-theme-dialog">
-    <div class="modal-head">
-      <div><h2>檢查實際生效值</h2><p>選擇 Repo 或 Repo 內的資料夾，查看 Git 實際使用的設定值、層級和來源檔案。</p></div>
-      <button class="icon-button tb-theme-control" id="check-cancel-x" type="button" aria-label="關閉"><span class="icon" data-icon="tabler:x"></span></button>
+<!-- ===== 資料夾設定編輯 ===== -->
+<dialog class="tb-dialog tb-dialog--lg" id="profile-dialog" aria-labelledby="pfDlgT">
+  <div class="tb-dialog__head"><h2 class="tb-dialog__title" id="pfDlgT">新增資料夾設定</h2><button type="button" class="tb-btn tb-btn--ghost tb-btn--icon tb-dialog__close" data-tb-close aria-label="關閉"><i data-tb-icon="x"></i></button></div>
+  <div class="tb-dialog__content km-dlgform">
+    <div class="tb-callout tb-callout--warn" id="pfExtNote" hidden><i data-tb-icon="triangle-alert"></i><div>這是你自己在全域 .gitconfig 手寫 includeIf 指到的檔案。儲存會直接修改它（修改前會先備份）。</div></div>
+    <div class="km-form2">
+      <label class="tb-field"><span class="tb-field__label">名稱</span><input class="tb-input" id="pfName" required autocomplete="off"></label>
+      <label class="tb-field"><span class="tb-field__label">備註</span><input class="tb-input" id="pfNote" autocomplete="off"></label>
     </div>
-    <div class="modal-body">
-      <div class="dir-pathbar">
-        <input class="tb-theme-control" id="check-path" type="text" spellcheck="false" placeholder="資料夾路徑，例如 D:/Work/ClientA" aria-label="資料夾路徑">
-        <button class="button tb-theme-control" id="check-browse" type="button"><span class="icon" data-icon="tabler:folder-open"></span>瀏覽</button>
-        <button class="button primary tb-theme-control" id="check-run" type="button"><span class="icon" data-icon="tabler:search"></span>檢查</button>
-      </div>
-      <div class="notice" id="check-note" hidden><span class="icon" data-icon="tabler:info-circle"></span><span id="check-note-text"></span></div>
-      <div class="table-wrap tb-theme-panel" id="check-result" hidden>
-        <table><thead><tr><th>設定</th><th>生效值</th><th>層級</th><th>來源檔案</th></tr></thead><tbody id="check-body"></tbody></table>
-      </div>
+    <div class="tb-field"><span class="tb-field__label">套用的資料夾（含子資料夾裡的 Repo）</span>
+      <div class="km-folders" id="pfFolders"></div>
+      <button type="button" class="tb-btn tb-btn--sm km-addfolder" id="pfAddFolder"><i data-tb-icon="plus"></i>加入資料夾</button>
     </div>
-    <div class="modal-actions"><button class="button tb-theme-control" id="check-close" type="button">關閉</button></div>
-  </dialog>
+    <div class="km-fieldtable" id="pfFields"></div>
+  </div>
+  <div class="tb-dialog__foot"><span class="tb-muted tb-small km-footnote"><i data-tb-icon="history" data-size="14"></i>儲存前會備份全域 .gitconfig 一次</span><span class="tb-spacer"></span><button type="button" class="tb-btn" data-tb-close>取消</button><button type="button" class="tb-btn tb-btn--primary" data-submit id="pfSave">儲存</button></div>
+</dialog>
 
-  <div class="toast-stack" id="toasts"></div>
-  <script src="tb-icons.js"></script>
+<!-- ===== 檢查生效值 ===== -->
+<dialog class="tb-dialog tb-dialog--lg" id="check-dialog" aria-labelledby="checkDlgT">
+  <div class="tb-dialog__head"><h2 class="tb-dialog__title" id="checkDlgT">檢查生效值</h2><button type="button" class="tb-btn tb-btn--ghost tb-btn--icon tb-dialog__close" data-tb-close aria-label="關閉"><i data-tb-icon="x"></i></button></div>
+  <div class="tb-dialog__content">
+    <p class="tb-muted tb-small km-p">選一個 Repo（或 Repo 裡的資料夾），看 Git 實際用的作者、簽章和 SSH 設定，以及每個值來自哪個檔案。</p>
+    <div class="km-checkbar"><input class="tb-input tb-input--mono" id="checkPath" spellcheck="false" placeholder="例如 D:/Work/my-repo" aria-label="資料夾路徑"><button type="button" class="tb-btn" id="checkBrowse"><i data-tb-icon="folder-open"></i>瀏覽</button><button type="button" class="tb-btn tb-btn--primary" id="checkRun"><i data-tb-icon="search"></i>檢查</button></div>
+    <div id="checkOut"></div>
+  </div>
+  <div class="tb-dialog__foot"><button type="button" class="tb-btn tb-btn--primary" data-tb-close>關閉</button></div>
+</dialog>
+
+<!-- ===== 備份 Repo 設定 ===== -->
+<dialog class="tb-dialog" id="repo-dialog" aria-labelledby="repoDlgT">
+  <div class="tb-dialog__head"><h2 class="tb-dialog__title" id="repoDlgT">備份 Repo 設定</h2><button type="button" class="tb-btn tb-btn--ghost tb-btn--icon tb-dialog__close" data-tb-close aria-label="關閉"><i data-tb-icon="x"></i></button></div>
+  <div class="tb-dialog__content km-dlgform">
+    <div class="tb-field"><span class="tb-field__label">Repo 或上層資料夾</span><div class="km-checkbar"><input class="tb-input tb-input--mono" id="repoPath" required spellcheck="false" aria-label="Repo 或上層資料夾"><button type="button" class="tb-btn" id="repoBrowse"><i data-tb-icon="folder-open"></i>瀏覽</button></div></div>
+    <div class="tb-field"><span class="tb-field__label">範圍</span><div class="tb-seg" id="repoScope"><button type="button" class="tb-seg__btn" data-v="single" aria-pressed="true">這一個 Repo</button><button type="button" class="tb-seg__btn" data-v="recursive" aria-pressed="false">底下所有 Repo（最多 50 個）</button></div>
+      <span class="tb-field__hint">每份備份是該 Repo 的本機設定檔（.git/config）。</span></div>
+  </div>
+  <div class="tb-dialog__foot"><button type="button" class="tb-btn" data-tb-close>取消</button><button type="button" class="tb-btn tb-btn--primary" data-submit id="repoGo">建立備份</button></div>
+</dialog>
+
+<script src="tb-icons.js"></script>
+<script src="tb-kit.js"></script>
 <script src="tb-dirpicker.js"></script>
-  <script src="icons.js"></script>
-  <script src="app.js"></script>
-  <script src="beta3.js"></script>
+<script src="app.js"></script>
 <script src="tb-standalone-update.js" defer></script>
 </body>
 </html>

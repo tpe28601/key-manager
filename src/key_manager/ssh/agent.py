@@ -11,8 +11,7 @@ import tempfile
 from key_manager.command import CommandResult, run_command
 from key_manager.settings import clear_managed_agent_env, get_managed_agent_env, set_managed_agent_env
 from key_manager.git.git_for_windows import (
-    FIXED_GIT_SSH_ADD,
-    FIXED_GIT_SSH_AGENT,
+    describe_missing,
     find_git_ssh_add,
     find_git_ssh_agent,
     find_git_ssh_askpass,
@@ -47,7 +46,7 @@ def format_agent_status(status: AgentStatus) -> str:
         if count:
             return f"已載入 {count} 組 Key"
         return "已啟動但未載入 Key"
-    if "找不到 Git for Windows ssh-add" in status.message:
+    if status.message.startswith("找不到 Git for Windows") or "找不到 ssh-add" in status.message:
         return "Git SSH 工具不存在"
     return "未啟動"
 
@@ -143,7 +142,7 @@ def _status_from_result(result: CommandResult) -> AgentStatus:
 def get_agent_status() -> AgentStatus:
     ssh_add = find_git_ssh_add()
     if ssh_add is None:
-        return AgentStatus(False, frozenset(), f"找不到 Git for Windows ssh-add：{FIXED_GIT_SSH_ADD}")
+        return AgentStatus(False, frozenset(), describe_missing("ssh-add"))
 
     _restore_managed_agent_env()
     used_managed = bool(_managed_agent_env)
@@ -162,7 +161,7 @@ def list_agent_identities() -> list[AgentIdentity]:
     """List identities from the currently connected agent using public keys only."""
     ssh_add = find_git_ssh_add()
     if ssh_add is None:
-        raise RuntimeError(f"找不到 Git for Windows ssh-add：{FIXED_GIT_SSH_ADD}")
+        raise RuntimeError(describe_missing("ssh-add"))
     result = _run_ssh_add([str(ssh_add), "-L"], timeout=15.0)
     text = "\n".join(part for part in (result.stdout, result.stderr) if part).strip()
     if result.returncode == 1 and "no identities" in text.lower():
@@ -202,7 +201,7 @@ def start_managed_agent() -> CommandResult:
 
     ssh_agent = find_git_ssh_agent()
     if ssh_agent is None:
-        return CommandResult(127, "", f"找不到 Git for Windows ssh-agent：{FIXED_GIT_SSH_AGENT}")
+        return CommandResult(127, "", describe_missing("ssh-agent"))
     result = run_command([str(ssh_agent), "-s"], timeout=15.0)
     if result.returncode != 0:
         return result
@@ -225,7 +224,7 @@ def _start_managed_agent() -> CommandResult:
 def add_key_to_agent(private_path: Path) -> CommandResult:
     ssh_add = find_git_ssh_add()
     if ssh_add is None:
-        return CommandResult(127, "", f"找不到 Git for Windows ssh-add：{FIXED_GIT_SSH_ADD}")
+        return CommandResult(127, "", describe_missing("ssh-add"))
 
     status = get_agent_status()
     if not status.available:
@@ -259,7 +258,7 @@ def remove_agent_identity(fingerprint: str) -> CommandResult:
 
     ssh_add = find_git_ssh_add()
     if ssh_add is None:
-        return CommandResult(127, "", f"找不到 Git for Windows ssh-add：{FIXED_GIT_SSH_ADD}")
+        return CommandResult(127, "", describe_missing("ssh-add"))
 
     temp_path: Path | None = None
     try:
@@ -278,7 +277,7 @@ def remove_agent_identity(fingerprint: str) -> CommandResult:
 def clear_agent_identities() -> CommandResult:
     ssh_add = find_git_ssh_add()
     if ssh_add is None:
-        return CommandResult(127, "", f"找不到 Git for Windows ssh-add：{FIXED_GIT_SSH_ADD}")
+        return CommandResult(127, "", describe_missing("ssh-add"))
     return _run_ssh_add([str(ssh_add), "-D"], timeout=30.0)
 
 
@@ -291,7 +290,7 @@ def stop_managed_agent() -> CommandResult:
         return CommandResult(1, "", "目前 Agent 不是由 Key Manager 啟動，無法由此停止")
     ssh_agent = find_git_ssh_agent()
     if ssh_agent is None:
-        return CommandResult(127, "", f"找不到 Git for Windows ssh-agent：{FIXED_GIT_SSH_AGENT}")
+        return CommandResult(127, "", describe_missing("ssh-agent"))
 
     env = _managed_env()
     result = run_command([str(ssh_agent), "-k"], timeout=15.0, env=env)

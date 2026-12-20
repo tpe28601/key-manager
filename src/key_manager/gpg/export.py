@@ -4,7 +4,8 @@ from pathlib import Path
 import re
 
 from key_manager.command import run_command
-from .git_gpg import FIXED_GIT_BASH, find_git_bash
+from key_manager.git.git_for_windows import describe_missing
+from .git_gpg import find_git_bash
 from .runtime import run_git_gpg
 
 
@@ -21,7 +22,7 @@ def _validate_fingerprint(fingerprint: str) -> str:
 def armor_public_key(fingerprint: str) -> str:
     fingerprint = _validate_fingerprint(fingerprint)
     if find_git_bash() is None:
-        raise RuntimeError(f"找不到 Git Bash：{FIXED_GIT_BASH}")
+        raise RuntimeError(describe_missing("Git Bash（bin\\bash.exe）"))
     result = run_git_gpg(["--batch", "--armor", "--export", fingerprint], runner=run_command, timeout=60.0)
     if result.returncode != 0 or "BEGIN PGP PUBLIC KEY BLOCK" not in result.stdout:
         raise RuntimeError(result.stderr.strip() or "GPG public key export failed")

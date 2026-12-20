@@ -4,8 +4,8 @@ from dataclasses import dataclass
 import re
 
 from key_manager.command import CommandResult, run_command
-from key_manager.git.git_for_windows import FIXED_GIT_EXE, find_git_for_windows
-from key_manager.gpg.git_gpg import FIXED_GIT_GPG, find_git_bundled_gpg
+from key_manager.git.git_for_windows import describe_missing, find_git_for_windows
+from key_manager.gpg.git_gpg import find_git_bundled_gpg
 
 
 _FULL_FINGERPRINT = re.compile(r"^[A-Fa-f0-9]{40}(?:[A-Fa-f0-9]{24})?$")
@@ -60,7 +60,7 @@ def _require_success(result: CommandResult, action: str) -> None:
 def _require_git():
     git = _git_or_none()
     if git is None:
-        raise RuntimeError(f"找不到 Git for Windows：{FIXED_GIT_EXE}")
+        raise RuntimeError(describe_missing("git.exe"))
     return git
 
 
@@ -86,10 +86,10 @@ def set_global_signing(fingerprint: str, enabled: bool) -> None:
     git = _require_git()
     if enabled:
         if find_git_bundled_gpg() is None:
-            raise RuntimeError(f"找不到固定的 Git GPG：{FIXED_GIT_GPG}")
+            raise RuntimeError(describe_missing("gpg.exe"))
         gpg = find_git_bundled_gpg()
         if gpg is None:
-            raise RuntimeError(f"找不到固定的 Git GPG：{FIXED_GIT_GPG}")
+            raise RuntimeError(describe_missing("gpg.exe"))
         _require_success(
             run_command([str(git), "config", "--global", "gpg.program", str(gpg)]),
             "gpg.program update",

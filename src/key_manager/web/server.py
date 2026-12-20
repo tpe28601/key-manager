@@ -40,22 +40,17 @@ MAX_BODY_BYTES = 1 * 1024 * 1024
 
 STATIC_FILES = {
     "/app.css": ("app.css", "text/css; charset=utf-8"),
-    "/beta3.css": ("beta3.css", "text/css; charset=utf-8"),
-    "/beta4.css": ("beta4.css", "text/css; charset=utf-8"),
-    "/beta5.css": ("beta5.css", "text/css; charset=utf-8"),
-    "/icons.js": ("icons.js", "application/javascript; charset=utf-8"),
     "/app.js": ("app.js", "application/javascript; charset=utf-8"),
-    "/beta3.js": ("beta3.js", "application/javascript; charset=utf-8"),
     "/web-adapter.js": ("web-adapter.js", "application/javascript; charset=utf-8"),
-    "/web-embedded.css": ("web-embedded.css", "text/css; charset=utf-8"),
     "/ui-kit.css": ("ui-kit.css", "text/css; charset=utf-8"),
     "/tb-theme.js": ("tb-theme.js", "application/javascript; charset=utf-8"),
     "/tb-icons.js": ("tb-icons.js", "application/javascript; charset=utf-8"),
+    "/tb-kit.js": ("tb-kit.js", "application/javascript; charset=utf-8"),
     "/tb-dirpicker.js": ("tb-dirpicker.js", "application/javascript; charset=utf-8"),
     "/tb-standalone-update.js": ("tb-standalone-update.js", "application/javascript; charset=utf-8"),
 }
 ADAPTER_TAG = '<script src="web-adapter.js"></script>'
-INDEX_MARKER = '<script src="icons.js">'
+INDEX_MARKER = '<script src="tb-icons.js">'
 
 CSP_HTML_BASE = (
     "default-src 'self'; script-src 'self'; img-src 'self' data:; "

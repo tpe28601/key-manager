@@ -46,15 +46,6 @@ def test_web_api_exposes_persistent_theme(monkeypatch, tmp_path: Path):
     assert api.get_theme() == {"ok": True, "theme": "dark"}
 
 
-def test_frontend_uses_backend_theme_persistence():
-    js = (WEB / "beta3.js").read_text(encoding="utf-8")
-
-    assert "get_theme" in js
-    assert "set_theme" in js
-    assert "restoreTheme" in js
-    assert "persistCurrentTheme" in js
-
-
 def test_managed_agent_environment_persists(monkeypatch, tmp_path: Path):
     from key_manager import settings
 

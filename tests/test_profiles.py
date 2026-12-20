@@ -215,9 +215,10 @@ def test_backup_keeps_most_recent_twenty(git_env):
         source.write_text(f"# version {index}\n", encoding="utf-8")
         assert profiles.backup_file(source) is not None
     remaining = list(profiles.backups_dir().glob("big.gitconfig.*"))
-    assert len(remaining) == 20
+    assert len(remaining) == 21  # 20 most recent + the pinned earliest copy (1.4.0)
     contents = {item.read_text(encoding="utf-8").strip() for item in remaining}
     assert "# version 24" in contents  # the newest backup always survives
+    assert "# version 0" in contents  # the original is never pruned
 
 
 def test_missing_global_file_is_tolerated(git_env, monkeypatch):
@@ -356,7 +357,7 @@ def test_restore_oldest_backup_at_capacity(git_env):
 
     assert "Revision 0" in target.read_text(encoding="utf-8")
     assert "Current" in profiles.read_backup(profiles.list_backups()[0]["name"])["text"]
-    assert len(profiles.list_backups()) == 20
+    assert len(profiles.list_backups()) == 21  # 20 most recent + pinned original
 
 
 def test_restore_deleted_profile_without_overwriting_other_settings(git_env, git_cli):

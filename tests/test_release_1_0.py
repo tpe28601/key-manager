@@ -1,3 +1,4 @@
+from conftest import CURRENT, CURRENT_FILEVERS  # noqa: E402
 from pathlib import Path
 
 from key_manager.command import CommandResult
@@ -9,15 +10,15 @@ WEB = ROOT / "src" / "key_manager" / "web" / "static"
 def test_release_metadata_is_current_1_0_series():
     from key_manager import metadata
 
-    assert metadata.APP_VERSION == "1.3.1"
-    assert metadata.APP_VERSION_LABEL == "1.3.1"
+    assert metadata.APP_VERSION == CURRENT
+    assert metadata.APP_VERSION_LABEL == CURRENT
 
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert 'version = "1.3.1"' in pyproject
+    assert f'version = "{CURRENT}"' in pyproject
 
     version_info = (ROOT / "version_info.txt").read_text(encoding="utf-8")
     assert "Beta" not in version_info
-    assert "1.3.1" in version_info
+    assert CURRENT in version_info
 
 
 def test_ssh_create_defaults_to_rsa4096_and_id_rsa(monkeypatch, tmp_path):
@@ -61,30 +62,14 @@ def test_gpg_create_defaults_to_rsa4096(monkeypatch):
     assert "ed25519" not in seen["args"]
 
 
-def test_frontend_create_defaults_are_rsa4096():
-    html = (WEB / "index.html").read_text(encoding="utf-8")
-    js = (WEB / "app.js").read_text(encoding="utf-8")
-
-    assert 'name="filename" value="id_rsa"' in html
-    assert '<option value="rsa4096" selected>RSA 4096</option>' in html
-    assert "預設使用 RSA 4096" in html
-    assert "form.elements.filename.value = 'id_rsa'" in js
-
-
 def test_readme_is_formal_product_documentation_without_beta_changelog():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
 
     assert readme.startswith("# Key Manager")
-    for heading in (
-        "## 功能總覽",
-        "## 系統需求",
-        "## 安裝與執行",
-        "## 建置 Windows EXE",
-        "## 使用方法",
-        "## 安全設計",
-        "## 專案結構",
-    ):
+    # 12/19 起 README 用 Dev-Toolbox 共用格式，細節搬到文件網站
+    for heading in ("## 功能", "## 需求", "## 安裝與更新", "## 快速開始"):
         assert heading in readme
+    assert "tpe28601.github.io/Dev-Toolbox/key-manager" in readme
 
     assert "Beta 6 修正" not in readme
     assert "Beta 5 修正" not in readme

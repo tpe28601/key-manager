@@ -3,6 +3,8 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from email.utils import parseaddr
 from string import hexdigits
+import threading
+import time
 
 from key_manager.command import run_command
 from .git_gpg import find_git_bash
@@ -92,6 +94,7 @@ def parse_gpg_colons(text: str, secret_fingerprints: set[str] | None = None) -> 
                 created_at=current["created_at"],  # type: ignore[arg-type]
                 expires_at=current["expires_at"],  # type: ignore[arg-type]
                 has_secret_key=fingerprint in secret_fingerprints,
+                validity=str(current.get("validity", "")),
             )
         )
         current = None
@@ -106,6 +109,7 @@ def parse_gpg_colons(text: str, secret_fingerprints: set[str] | None = None) -> 
             if len(fields) <= 6 or not fields[5]:
                 continue
             current = {
+                "validity": fields[1] if len(fields) > 1 else "",
                 "algorithm": _algorithm(fields),
                 "created_at": _timestamp(fields[5]),
                 "expires_at": _optional_timestamp(fields[6]),
@@ -122,9 +126,34 @@ def parse_gpg_colons(text: str, secret_fingerprints: set[str] | None = None) -> 
     return keys
 
 
-def discover_gpg_keys() -> list[GPGKeyInfo]:
+# Listing runs gpg inside a Git Bash login shell (0.5-2 s on Windows) and every
+# page asked for it, some twice. Keep the result briefly; writes call
+# invalidate_cache(). (1.4.0)
+_CACHE_SECONDS = 10.0
+_cache: tuple[float, list[GPGKeyInfo]] | None = None
+_cache_lock = threading.Lock()
+
+
+def invalidate_cache() -> None:
+    global _cache
+    with _cache_lock:
+        _cache = None
+
+
+def discover_gpg_keys(*, fresh: bool = False) -> list[GPGKeyInfo]:
+    global _cache
     if find_git_bash() is None:
         return []
+    with _cache_lock:
+        if not fresh and _cache is not None and time.monotonic() - _cache[0] < _CACHE_SECONDS:
+            return list(_cache[1])
+    keys = _discover_uncached()
+    with _cache_lock:
+        _cache = (time.monotonic(), keys)
+    return list(keys)
+
+
+def _discover_uncached() -> list[GPGKeyInfo]:
     result = run_git_gpg(
         ["--batch", "--with-colons", "--fingerprint", "--keyid-format", "LONG", "--list-secret-keys"],
         runner=run_command,

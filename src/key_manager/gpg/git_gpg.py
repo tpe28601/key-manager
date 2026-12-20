@@ -1,31 +1,21 @@
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
+from key_manager.git.git_for_windows import DEFAULT_GIT_ROOT, find_git_bash_exe, find_git_gpg_exe
 
-FIXED_GIT_BASH = r"C:\Program Files\Git\bin\bash.exe"
-FIXED_GIT_GPG = r"C:\Program Files\Git\usr\bin\gpg.exe"
-
-
-def _is_windows() -> bool:
-    return os.name == "nt"
+FIXED_GIT_BASH = DEFAULT_GIT_ROOT + r"\bin\bash.exe"
+FIXED_GIT_GPG = DEFAULT_GIT_ROOT + r"\usr\bin\gpg.exe"
 
 
 def find_git_bash() -> Path | None:
-    """Return the supported Git for Windows Bash executable."""
-    if not _is_windows():
-        return None
-    candidate = Path(FIXED_GIT_BASH)
-    return candidate if candidate.is_file() else None
+    """Return Git for Windows' Bash executable (wherever Git is installed)."""
+    return find_git_bash_exe()
 
 
 def find_git_bundled_gpg() -> Path | None:
     """Return Git for Windows' bundled gpg.exe for Git configuration."""
-    if not _is_windows():
-        return None
-    candidate = Path(FIXED_GIT_GPG)
-    return candidate if candidate.is_file() else None
+    return find_git_gpg_exe()
 
 
 def git_bash_gpg_available() -> bool:

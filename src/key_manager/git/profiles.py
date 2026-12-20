@@ -12,6 +12,9 @@ import json
 import os
 import re
 import shutil
+import threading
+from contextlib import contextmanager
+from functools import wraps
 from tempfile import NamedTemporaryFile
 from datetime import datetime
 from pathlib import Path
@@ -103,6 +106,17 @@ def folder_key(text: str) -> str:
 _folder_key = folder_key
 
 
+def path_inside(path: str, folder: str) -> bool:
+    """True when path is folder itself or below it (whole path segments, Windows rules).
+
+    D:/Workspace is NOT inside D:/Work: a plain startswith() would say it is.
+    """
+    child, parent = folder_key(path), folder_key(folder)
+    if not parent:
+        return False
+    return child == parent or child.startswith(parent + "/")
+
+
 def paths_equivalent(left: str, right: str) -> bool:
     """Compare file paths ignoring case and slash direction (Windows rules)."""
     a = os.path.expanduser(str(left).strip().strip('"')).replace("\\", "/").rstrip("/").casefold()
@@ -165,15 +179,90 @@ def _backup_sort_key(file_name: str, name: str) -> tuple[str, int]:
     return (match.group(1), int(match.group(2) or 1))
 
 
+# One user action (save / delete / fix order / restore) backs each file up at
+# most once (1.4.0). Before, every includeIf line written made its own copy of
+# the global .gitconfig, so a few actions pushed the oldest copy out.
+_op_state = threading.local()
+_PINNED_FILE = "pinned.json"
+
+
+@contextmanager
+def single_backup():
+    outer = getattr(_op_state, "seen", None)
+    if outer is None:
+        _op_state.seen = {}
+    try:
+        yield
+    finally:
+        if outer is None:
+            _op_state.seen = None
+
+
+def _single_backup(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        with single_backup():
+            return func(*args, **kwargs)
+    return wrapper
+
+
+def _seen_key(path: Path) -> str:
+    return _folder_key(str(Path(path).absolute()))
+
+
+def load_pinned() -> set[str]:
+    path = backups_dir() / _PINNED_FILE
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        return set()
+    return {str(x) for x in data.get("pinned", [])} if isinstance(data, dict) else set()
+
+
+def _save_pinned(names: set[str]) -> None:
+    directory = backups_dir()
+    directory.mkdir(parents=True, exist_ok=True)
+    _replace_config(directory / _PINNED_FILE,
+                    json.dumps({"version": 1, "pinned": sorted(names)}, ensure_ascii=False).encode("utf-8"))
+
+
+def _ensure_pinned(base: str) -> None:
+    """Keep the earliest surviving backup of each file forever (never pruned)."""
+    directory = backups_dir()
+    pinned = load_pinned()
+    if any(name.startswith(f"{base}.") and _TIMESTAMP_SUFFIX.match(name[len(base):]) for name in pinned
+           if (directory / name).is_file()):
+        return
+    candidates = [
+        item.name for item in directory.iterdir()
+        if item.is_file() and item.name.startswith(f"{base}.") and _TIMESTAMP_SUFFIX.match(item.name[len(base):])
+    ] if directory.is_dir() else []
+    if not candidates:
+        return
+    oldest = min(candidates, key=lambda n: _backup_sort_key(n, base))
+    pinned = {n for n in pinned if (directory / n).is_file()}
+    pinned.add(oldest)
+    try:
+        _save_pinned(pinned)
+    except OSError:
+        pass
+
+
 def backup_file(path: Path, *, prune: bool = True) -> Path | None:
     """Copy a file into backups/ before any write (SPEC-1.2 section 3.4)."""
     path = Path(path)
     if not path.is_file():
         return None
+    seen = getattr(_op_state, "seen", None)
+    if seen is not None and _seen_key(path) in seen:
+        return seen[_seen_key(path)]
     directory = backups_dir()
     directory.mkdir(parents=True, exist_ok=True)
     target = _backup_target(directory, path.name)
     shutil.copy2(path, target)
+    if seen is not None:
+        seen[_seen_key(path)] = target
+    _ensure_pinned(path.name)
     if prune:
         _prune_backups(path.name)
     return target
@@ -280,6 +369,7 @@ def backup_repo_config(repo: Path, config: Path, *, prune: bool = True) -> Path:
     except OSError:
         backup.unlink(missing_ok=True)
         raise
+    _ensure_pinned(base)
     if prune:
         _prune_backups(base)
     return backup
@@ -310,6 +400,7 @@ def list_backups() -> list[dict[str, Any]]:
     if not directory.is_dir():
         return []
     meta = load_profile_meta()
+    pinned = load_pinned()
     entries: list[tuple[tuple[str, int], dict[str, Any]]] = []
     for item in directory.iterdir():
         if not item.is_file():
@@ -356,6 +447,7 @@ def list_backups() -> list[dict[str, Any]]:
                     "folders": [condition_folder(c) for c in deleted["conditions"]] if deleted else [],
                     "size": size,
                     "modified": modified,
+                    "pinned": item.name in pinned,
                 },
             )
         )
@@ -376,6 +468,7 @@ def read_backup(name: str) -> dict[str, Any]:
     }
 
 
+@_single_backup
 def restore_backup(name: str) -> dict[str, Any]:
     """Restore a backup over its current file (the current file is backed up first)."""
     backup = _backup_path(name)
@@ -474,6 +567,8 @@ def _prune_backups(name: str) -> None:
         item for item in directory.iterdir()
         if item.name.startswith(f"{name}.") and _TIMESTAMP_SUFFIX.match(item.name[len(name):])
     ]
+    pinned = load_pinned()
+    candidates = [item for item in candidates if item.name not in pinned]
     candidates.sort(key=lambda item: _backup_sort_key(item.name, name), reverse=True)
     for stale in candidates[_BACKUP_KEEP:]:
         try:
@@ -574,7 +669,7 @@ def global_file_order() -> list[tuple[str, str]]:
 
 def read_profile_file(path: Path) -> dict[str, str]:
     """Current values of PROFILE_KEYS inside a Profile file (git CLI only)."""
-    path = Path(path)
+    path = Path(path).expanduser()
     if not path.is_file():
         return {}
     result = _check(
@@ -746,9 +841,10 @@ def list_profiles() -> list[dict[str, Any]]:
     for item in result:
         if item["kind"] == "unsupported":
             continue
+        item["resolved_path"] = str(Path(item["path"]).expanduser()) if item["path"] else ""
         fields = read_profile_file(Path(item["path"])) if item["path"] else {}
         item["fields"] = {key: fields.get(key.lower()) for key in PROFILE_KEYS}
-        if item["path"] and not Path(item["path"]).is_file():
+        if item["path"] and not Path(item["path"]).expanduser().is_file():
             item["warnings"].append(f"Profile 檔不存在：{item['path']}")
         ssh_value = fields.get("core.sshcommand", "")
         if ssh_value:
@@ -846,6 +942,7 @@ def _validate_profile_fields(fields: dict[str, Any]) -> dict[str, str | None]:
     return cleaned
 
 
+@_single_backup
 def save_profile(payload: dict[str, Any]) -> dict[str, Any]:
     """Create or update a profile: profile file + includeIf lines + meta."""
     name = str(payload.get("name", "")).strip()
@@ -898,7 +995,7 @@ def save_profile(payload: dict[str, Any]) -> dict[str, Any]:
     if fields.get("core.sshCommand") is None and current_ssh and parse_ssh_command(current_ssh)["custom"]:
         fields.pop("core.sshCommand", None)
 
-    target_path = Path(profile_path)
+    target_path = Path(profile_path).expanduser()
     if target_path.is_file():
         backup_file(target_path)
     target_path.parent.mkdir(parents=True, exist_ok=True)
@@ -944,6 +1041,7 @@ def save_profile(payload: dict[str, Any]) -> dict[str, Any]:
     return saved
 
 
+@_single_backup
 def delete_profile(profile_id: str) -> list[str]:
     """Remove includeIf lines; managed profile files move to backups."""
     existing = list_profiles()
@@ -973,6 +1071,7 @@ def delete_profile(profile_id: str) -> list[str]:
     return removed
 
 
+@_single_backup
 def fix_profile_order(profile_id: str) -> list[str]:
     """Move a profile's includeIf sections to the end of the global file."""
     target = next((item for item in list_profiles() if item["id"] == profile_id), None)
@@ -1026,16 +1125,13 @@ def check_effective_config(folder: str) -> dict[str, Any]:
     note = ""
     folders = [condition_folder(item["condition"]) for item in read_include_if()]
     folders = [item for item in folders if item]
-    inside_profile = any(
-        _folder_key(str(target)).startswith(_folder_key(item)) for item in folders
-    )
     common = run_command(
         [str(git), "-C", str(target), "rev-parse", "--path-format=absolute", "--git-common-dir"],
         timeout=15,
     )
     if common.returncode == 0:
         common_dir = common.stdout.strip().replace("\\", "/").rstrip("/").casefold()
-        common_inside = any(common_dir.startswith(_folder_key(item)) for item in folders)
+        common_inside = any(path_inside(common_dir, item) for item in folders)
         git_dir = run_command(
             [str(git), "-C", str(target), "rev-parse", "--absolute-git-dir"], timeout=15
         )

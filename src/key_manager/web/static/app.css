@@ -132,6 +132,13 @@ code { font-family: var(--tb-mono); font-size: .92em; }
 .km-checkok .tb-icon { color: var(--tb-ok); }
 .km-checktable td:nth-child(2) { font-family: var(--tb-mono); font-size: 12px; word-break: break-all; }
 .km-checktable td:first-child { font-family: var(--tb-mono); font-size: 12px; white-space: nowrap; }
+/* 來源欄常是長路徑、長 sshCommand：固定欄寬並換行，不被對話框切掉 */
+.km-checktable { table-layout: fixed; width: 100%; }
+.km-checktable th:first-child { width: 132px; }
+.km-checktable th:nth-child(2) { width: 38%; }
+.km-checktable td { white-space: normal; vertical-align: top; }
+.km-checktable td:nth-child(3) { overflow-wrap: anywhere; }
+.km-checktable__path { display: block; font-family: var(--tb-mono); font-size: 11px; word-break: break-all; }
 
 /* 窄畫面 */
 @media (max-width: 1100px) {

@@ -705,7 +705,7 @@
       var p = byPath[norm(x.origin)];
       if (p && x.value) hits[p.name] = (hits[p.name] || 0) + 1;
       var src = !x.value ? '<span class="tb-muted">沒有設定</span>' : p ? '<span class="km-tag km-tag--accent">資料夾設定：' + esc(p.name) + '</span>' : '<span class="km-tag">' + esc(x.scope === 'global' ? '全域' : x.scope === 'local' ? 'Repo 本身' : x.scope === 'system' ? '系統' : x.scope || '—') + '</span>';
-      return '<tr><td>' + esc(x.key) + '</td><td>' + esc(x.value || '—') + '</td><td>' + src + (x.origin ? ' <span class="tb-muted tb-small">' + esc(x.origin) + '</span>' : '') + '</td></tr>';
+      return '<tr><td>' + esc(x.key) + '</td><td>' + esc(x.value || '—') + '</td><td>' + src + (x.origin ? '<span class="km-checktable__path tb-muted tb-small">' + esc(x.origin) + '</span>' : '') + '</td></tr>';
     }).join('');
     var names = Object.keys(hits);
     var summary = names.length ? '<div class="tb-callout km-checkok">' + ic('circle-check') + '<div>這個 Repo 套用了資料夾設定「' + names.map(esc).join('」「') + '」，' + names.reduce(function (n, k) { return n + hits[k]; }, 0) + ' 個欄位來自那裡。</div></div>'

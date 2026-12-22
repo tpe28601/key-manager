@@ -324,7 +324,7 @@
     sshAlgo = 'ed25519';
     $$('#sshAlgo .tb-seg__btn').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === sshAlgo)); });
     ['#sshComment', '#sshPass', '#sshPass2'].forEach(function (s) { $(s).value = ''; });
-    $('#sshPassErr').hidden = true; $('#sshFileErr').hidden = true; $('#sshLiteNote').hidden = true;
+    $('#sshPassErr').hidden = true; $('#sshFileErr').hidden = true;
     if (S.git && S.git.email) $('#sshComment').value = S.git.email;
     await suggestFile();
     window.tbDialog($('#ssh-dialog')).open();
@@ -352,7 +352,6 @@
   function passCheck() {
     var a = $('#sshPass').value, b = $('#sshPass2').value;
     $('#sshPassErr').hidden = !b || a === b;
-    $('#sshLiteNote').hidden = !(a && S.env && S.env.has_cryptography === false);
   }
   async function submitSsh() {
     var name = $('#sshFile').value.trim();

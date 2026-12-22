@@ -33,20 +33,38 @@ def _generate_with_ssh_keygen(
 ) -> None:
     import subprocess
 
-    exe = _ssh_keygen_executable()
+    from key_manager.command import _window_options
+
+    if any(ch in passphrase for ch in "\r\n\0"):
+        raise ValueError("SSH 金鑰密碼不能包含換行或空字元")
+    if passphrase and os.name == "nt":
+        # Windows' own ssh-keygen ignores redirected stdin (it waits for a console key press),
+        # so a passphrase needs the one from Git for Windows.
+        from key_manager.git.git_for_windows import describe_missing, find_git_ssh_keygen
+
+        exe = find_git_ssh_keygen()
+        if exe is None:
+            raise RuntimeError(f"建立有密碼的 SSH 金鑰需要 Git for Windows：{describe_missing('ssh-keygen.exe')}")
+    else:
+        exe = _ssh_keygen_executable()
     if not exe:
         raise RuntimeError(
             "SSH key generation needs the 'cryptography' package or ssh-keygen on this machine"
         )
-    cmd = [exe, "-q"]
+    cmd = [str(exe), "-q"]
     if algorithm == "ed25519":
         cmd += ["-t", "ed25519"]
     else:
         cmd += ["-t", "rsa", "-b", "4096"]
-    cmd += ["-f", str(private_path), "-N", passphrase, "-C", comment]
+    cmd += ["-f", str(private_path), "-C", comment]
+    if not passphrase:
+        cmd += ["-N", ""]
+    # The passphrase goes through stdin (asked twice), never on the command line where other programs can
+    # read it. Bytes with a bare LF: a CRLF would fail the comparison and end in a key without a passphrase.
+    answers = (passphrase.encode("utf-8") + b"\n") * 2 if passphrase else b""
     try:
         proc = subprocess.run(
-            cmd, capture_output=True, timeout=300, stdin=subprocess.DEVNULL,
+            cmd, capture_output=True, timeout=300, input=answers, **_window_options(),
         )
     except subprocess.TimeoutExpired as exc:
         raise RuntimeError("ssh-keygen timed out") from exc

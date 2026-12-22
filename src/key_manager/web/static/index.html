@@ -145,7 +145,6 @@
       <label class="tb-field"><span class="tb-field__label">密碼（可留白）</span><input class="tb-input" name="passphrase" id="sshPass" type="password" autocomplete="new-password"></label>
       <label class="tb-field"><span class="tb-field__label">再輸入一次</span><input class="tb-input" name="confirm" id="sshPass2" type="password" autocomplete="new-password"><span class="tb-field__error" id="sshPassErr" hidden>兩次不一樣</span></label>
     </div>
-    <div class="tb-callout tb-callout--warn" id="sshLiteNote" hidden><i data-tb-icon="info"></i><div>這個版本沒有 cryptography 套件，會改用 ssh-keygen 建立。設定密碼時，密碼會出現在 ssh-keygen 的命令列上（同一個 Windows 帳號的其他程式看得到）。介意的話可以先留白，之後在 Git Bash 用 <code>ssh-keygen -p</code> 加密碼。</div></div>
   </div>
   <div class="tb-dialog__foot"><button type="button" class="tb-btn" id="ssh-cancel" data-tb-close>取消</button><button type="button" class="tb-btn tb-btn--primary" data-submit id="ssh-submit">建立</button></div>
 </dialog>

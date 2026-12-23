@@ -42,6 +42,7 @@ _SSH_COMMAND = re.compile(
     re.IGNORECASE,
 )
 _ERE_SPECIAL = re.compile(r"([.^$\\[\](){}*+?|])")
+_CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
 _TIMESTAMP_SUFFIX = re.compile(r"\.(\d{8}-\d{6})(?:-(\d+))?$")
 
 _NOT_A_REPO_NOTE = "這裡不是 git repo，設定只會在 repo 內生效"
@@ -537,8 +538,8 @@ def _restore_deleted_profile(name: str, payload: bytes, deleted: dict[str, Any])
     try:
         staged.write_bytes(original)
         for condition in deleted["conditions"]:
-            _check(_run_git(["config", "--file", str(staged), "--add", _include_key(condition),
-                            target.as_posix()]), "還原資料夾關聯")
+            _check_write(_run_git(["config", "--file", str(staged), "--add", _include_key(condition),
+                                  target.as_posix()]), "還原資料夾關聯")
         if (global_path.read_bytes() if global_path.is_file() else b"") != original:
             raise ProfileError("全域 Git 設定已變更，請重試還原")
         backup_file(global_path)
@@ -625,7 +626,15 @@ def _run_git(args: list[str], timeout: float = 20.0):
 
 
 def _check(result, action: str):
+    """For reads: exit code 1 means there is no value."""
     if result.returncode not in (0, 1):
+        raise ProfileError(result.stderr.strip() or f"Git {action} 失敗")
+    return result
+
+
+def _check_write(result, action: str):
+    """For writes: exit code 1 means git rejected the key and wrote nothing."""
+    if result.returncode != 0:
         raise ProfileError(result.stderr.strip() or f"Git {action} 失敗")
     return result
 
@@ -704,7 +713,7 @@ def _escape_ere(text: str) -> str:
 
 def add_include_if(condition: str, profile_path: str) -> None:
     backup_file(global_config_path())
-    _check(
+    _check_write(
         _run_git(["config", "--global", _include_key(condition), str(profile_path)]),
         "新增資料夾設定",
     )
@@ -954,6 +963,8 @@ def save_profile(payload: dict[str, Any]) -> dict[str, Any]:
     seen: set[str] = set()
     for raw in payload.get("folders", []):
         normalized = normalize_folder(raw)
+        if _CONTROL_CHARS.search(normalized):
+            raise ProfileError("資料夾路徑不能有換行、Tab 等控制字元")
         if _folder_key(normalized) not in seen:
             seen.add(_folder_key(normalized))
             folders.append(normalized)

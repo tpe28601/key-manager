@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import errno
+import inspect
 import json
 import os
 import re
@@ -289,9 +290,10 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(args, list):
                 raise SpecError(400, "BAD_ARGS", "args 必須是陣列")
             try:
-                result = method(*args)
+                inspect.signature(method).bind(*args)
             except TypeError as exc:
                 raise SpecError(400, "BAD_ARGS", f"參數不正確：{exc}") from exc
+            result = method(*args)  # a TypeError from here is our own bug, not a bad argument
             self._send_json(result if isinstance(result, dict) else {"ok": True, "result": result})
         except SpecError as exc:
             self._send_error_json(exc.status, exc.code, exc.message)

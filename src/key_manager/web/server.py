@@ -157,6 +157,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Referrer-Policy", "no-referrer")
         # 請瀏覽器給這個 origin 獨立的執行緒：工具之間、工具和 Hub 不會互相拖慢
         self.send_header("Origin-Agent-Cluster", "?1")
+        if self.close_connection:
+            self.send_header("Connection", "close")
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
@@ -178,21 +180,35 @@ class Handler(BaseHTTPRequestHandler):
             self._send_error_json(403, "FORBIDDEN_HOST", f"不允許的 Host：{host}")
             return False
         method = self.command.upper()
+        lengths = self.headers.get_all("Content-Length") or []
+        chunked = self.headers.get("Transfer-Encoding") is not None
         if method in ("GET", "HEAD"):
+            if chunked or lengths not in ([], ["0"]):
+                self.close_connection = True  # the body stays unread
             return True
         if method != "POST":
             self._send_error_json(405, "METHOD_NOT_ALLOWED", f"不支援的方法：{method}")
             return False
         # Drain the body first (bounded): every later reject must leave the
         # stream positioned at the next request line.
-        try:
-            size = int(self.headers.get("Content-Length") or 0)
-        except ValueError:
-            size = -1
-        if size < 0 or size > MAX_BODY_BYTES:
-            self._send_error_json(413, "PAYLOAD_TOO_LARGE", "請求內容超過 1 MB 或缺少 Content-Length")
+        if chunked:
+            self._send_error_json(411, "LENGTH_REQUIRED", "不支援 Transfer-Encoding，請改用 Content-Length")
+            return False
+        if not lengths:
+            # Means "no body", but a broken client may still have sent one.
+            self.close_connection = True
+        length = lengths[0].strip() if lengths else "0"
+        if len(set(lengths)) > 1 or not (length.isascii() and length.isdigit()):
+            self._send_error_json(400, "BAD_LENGTH", "Content-Length 不正確")
+            return False
+        size = int(length) if len(length) <= 18 else MAX_BODY_BYTES + 1
+        if size > MAX_BODY_BYTES:
+            self._send_error_json(413, "PAYLOAD_TOO_LARGE", "請求內容超過 1 MB")
             return False
         self._body_raw = self.rfile.read(size) if size else b""
+        if len(self._body_raw) != size:
+            self._send_error_json(400, "INCOMPLETE_BODY", "請求內容不完整")
+            return False
         if self.headers.get("X-Toolbox-Request") != "1":
             self._send_error_json(403, "MISSING_TOOLBOX_HEADER", "缺少 X-Toolbox-Request 標頭")
             return False

@@ -7,6 +7,7 @@ from key_manager.settings import get_ssh_dir, get_theme, reset_ssh_dir, set_ssh_
 from key_manager.git import profiles
 from key_manager.gpg.export import armor_public_key
 from key_manager.ssh.discovery import discover_ssh_keys
+from key_manager.ssh.generation import validate_key_filename
 from key_manager.usage import collect_key_usage
 from .api import KeyManagerApi as BaseKeyManagerApi
 
@@ -321,9 +322,14 @@ class KeyManagerApi(BaseKeyManagerApi):
         return _ok(filename=candidate, ssh_dir=str(directory))
 
     def ssh_filename_taken(self, filename: str) -> dict[str, Any]:
+        if not str(filename).strip():
+            return _ok(taken=False)
+        try:
+            name = validate_key_filename(str(filename))
+        except ValueError as exc:
+            return _error(exc)
         directory = get_ssh_dir()
-        name = str(filename).strip()
-        return _ok(taken=bool(name) and ((directory / name).exists() or (directory / f"{name}.pub").exists()))
+        return _ok(taken=(directory / name).exists() or (directory / f"{name}.pub").exists())
 
     def environment(self) -> dict[str, Any]:
         """Programs and locations Key Manager actually uses (overview page)."""

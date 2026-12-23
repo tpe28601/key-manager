@@ -343,7 +343,7 @@
     clearTimeout(fileCheckTimer);
     fileCheckTimer = setTimeout(async function () {
       var err = $('#sshFileErr');
-      if (name && !/^[A-Za-z0-9._-]+$/.test(name)) { err.textContent = '檔名只能用英數字、點、底線、減號'; err.hidden = false; return; }
+      if (name && (!/^[A-Za-z0-9._-]+$/.test(name) || name === '.' || name === '..')) { err.textContent = '檔名只能用英數字、點、底線、減號，不能只有「.」或「..」'; err.hidden = false; return; }
       var r = await api('ssh_filename_taken', name);
       err.textContent = '這個檔名已經有金鑰了，請換一個';
       err.hidden = !(r.ok && r.taken);

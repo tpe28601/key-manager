@@ -154,6 +154,8 @@ class Handler(BaseHTTPRequestHandler):
             ancestors = CSP_HTML_BASE + f"style-src 'self' {theme_sources}; " + ancestors
         self.send_header("Content-Security-Policy", ancestors)
         self.send_header("Referrer-Policy", "no-referrer")
+        # 請瀏覽器給這個 origin 獨立的執行緒：工具之間、工具和 Hub 不會互相拖慢
+        self.send_header("Origin-Agent-Cluster", "?1")
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
